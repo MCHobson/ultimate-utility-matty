@@ -39,7 +39,7 @@ Long-term goal
  │     └── Tasks
  ├── Short-term goals (optional)
  │     └── Tasks
- ├── Habits ──► Habit logs ──► Streaks
+ ├── Recurring tasks ──► completion log ──► streak ──► 🏅 Habit badge (earned)
  ├── Progress entries (manual: hours, $, weight)
  └── Tasks
 Short-term goals can stand alone. Tasks can stand alone.
@@ -64,7 +64,8 @@ Rules:
   standalone milestones. To track a checkpoint by itself, use a goal of the
   milestone-based type.
 - **Tasks** attach to one goal, one milestone, or nothing.
-- **Habits and progress entries** attach to a goal.
+- **Progress entries** attach to a goal. Habits aren't separate items. They are
+  recurring tasks that have earned the Habit badge (§3.1).
 - **Progress rolls upward:** task → short-term goal → milestone → long-term goal.
   A milestone can complete automatically when everything under it is done, or
   be checked off by hand. The detailed roll-up rules for each goal type are
@@ -82,7 +83,7 @@ Rules:
 | Frequency | Exercise 3×/week | Completions per period | this period ÷ required, plus periods-hit streak |
 | Duration | Study 100 hours | Logged time | total ÷ target |
 | Milestone-based | Earn a certification | Milestones | done ÷ total (optional weights) |
-| Habit-based | Read every day | Habit logs | adherence % over the goal's date range |
+| Habit-based | Read every day | Completion log of linked recurring tasks | on-time completion rate over the goal's date range (consistency) |
 
 ---
 
@@ -100,7 +101,7 @@ Rules:
 | Daily / weekly / monthly tasks | Easy | 3 |
 | Recurring tasks | Moderate | 3 |
 | Local reminder notifications | Moderate | 3 |
-| Habit tracking | Moderate | 4 |
+| Habit badges (earned by recurring tasks) | Moderate | 4 |
 | Completion streaks | Moderate | 4 |
 | Analytics and statistics | Moderate | 5 |
 | Face ID protection | Easy | 6 |
@@ -114,16 +115,16 @@ Rules:
   task forward. Two modes: *fixed schedule* ("every Monday") and *after
   completion* ("3 days after done"). No pre-generated copies.
 - **Period scopes:** a task can be "sometime this week/month" with no exact date.
-- **Habits vs recurring tasks:** separate in the UI, same recurrence engine underneath.
-- **Streaks:** one engine shared by habits, frequency goals and daily tasks. It
-  handles unscheduled days (they don't break a streak), weekly targets, an
-  optional grace day, and time zones and midnight boundaries.
+- **Habits:** earned by recurring tasks, never created directly. Full rules in §3.1.
+- **Streaks:** one engine (HabitEngine) shared by habit badges, frequency goals
+  and habit-based goals. It handles occurrence windows, grace passes, pauses,
+  and time zones and midnight boundaries.
 - **Notifications:** iOS allows 64 pending at most. Keep a rolling window of
   about 60 and refill it on app open and on data changes. Action buttons:
   Complete, Snooze.
 - **Face ID:** LocalAuthentication with passcode fallback, blurred app-switcher
   preview, configurable lock delay.
-- **Widgets:** Today list (interactive check-off), habit grid, goal ring,
+- **Widgets:** Today list (interactive check-off), habits and streaks, goal ring,
   streak, plus Lock Screen variants. Widgets share data with the app through an App Group.
 - **Analytics:** completions over time, rate by category and priority, habit
   heatmap, goal progress against ideal pace, overdue trend, best streaks.
@@ -131,6 +132,46 @@ Rules:
   Import in merge or replace mode with a preview first. Optional automatic backup to Files.
 - **iCloud sync rules (followed from day one):** every model property optional
   or defaulted, no unique constraints, every relationship optional.
+
+### 3.1 Habit rules (decided 2026-12-20)
+
+There is no separate habit item. A **recurring task earns a Habit badge** by
+being completed consistently, and loses it when it stops.
+
+| # | Rule |
+|---|---|
+| 1 | **Earning the badge:** 5 completions in a row → 🏅 Habit. Before that, the task shows "Habit in progress n/5" |
+| 2 | **Grace pass:** every 8 completions in a row earns 1 🛡️ grace pass, which forgives one miss. Max 1 held at a time (passes don't stack) |
+| 3 | **Losing the badge:** a miss with no pass available → badge removed, streak reset to 0, back to a plain task |
+| a | **What counts as a miss:** an occurrence that isn't completed before the *next* occurrence comes due. Late but before the next one counts as done |
+| b | **Eligible tasks:** only *fixed-schedule* recurring tasks ("every 2 weeks", "every Monday"). After-completion tasks ("3 days after done") can't be missed, so they never earn a badge |
+| c | **Using a pass:** the streak number is kept (the miss isn't counted, nothing resets), and the count toward the next pass restarts at 0 |
+| d | **Re-earning:** after losing the badge, it takes 5 in a row from zero again. All-time best streak is kept for stats |
+| e | **Thresholds:** 5 and 8 apply to every task for now, stored as settings so they can be adjusted later |
+| f | **Pause:** a task can be paused (vacation, sickness). Occurrences while paused are neither misses nor completions, and the streak, badge and pass are frozen |
+| g | **Habit-based goals** ("Read every day") are goals linked to recurring tasks and measured by on-time completion rate. A daily task becomes a habit on day 5 |
+
+The badge measures **consistency**, and goals measure **results**. A missed $10
+deposit can cost the badge while the savings goal still shows $90 / $100.
+
+**Worked example:** "Set aside $10 every 2 weeks", linked to the goal "Save $100".
+
+| Paycheck | Result | Streak | Badge | Grace pass |
+|---|---|---|---|---|
+| 1–4 | ✅ | 1→4 | Habit in progress 4/5 | — |
+| 5 | ✅ | 5 | 🏅 Habit | — |
+| 6–7 | ✅ | 6→7 | 🏅 | — |
+| 8 | ✅ | 8 | 🏅 | 🛡️ earned |
+| 9 | ❌ missed | 8 (kept) | 🏅 | used (next pass needs 8 more) |
+| 10 | ✅ | 9 | 🏅 | — |
+| 11 | ❌ missed | 0 | removed → plain task | — |
+
+The badge state is **calculated from the completion log and pause periods,
+never stored**, the same as goal progress. This worked example becomes a unit
+test.
+
+**Habits tab:** "🏅 Habits" (earned, with streak and pass status) and "Almost
+there" (eligible tasks with progress toward 5/5).
 
 ---
 
@@ -143,10 +184,13 @@ Rules:
 | Milestone | goal (always set), title, dueDate, completedAt, autoComplete, weight, order |
 | Task | title, notes, priority, dueDate, hasTime, category, goal *or* milestone (or neither), recurrence, completedAt, periodScope, estimatedMinutes |
 | Subtask | task, title, isDone, order |
-| Habit | title, schedule, targetPerDay, goal (optional), reminderTime, isArchived |
-| HabitLog | habit, date, value |
+| TaskCompletion | task, occurrenceDate (the due date it satisfies), completedAt, value (optional, e.g. $ or minutes) |
+| PausePeriod | task, start, end (optional) |
 | ProgressEntry | goal, date, value, note |
-| RecurrenceRule (embedded) | frequency, interval, weekdays, dayOfMonth, end, mode |
+| RecurrenceRule (embedded) | frequency, interval, weekdays, dayOfMonth, end, mode (fixed / afterCompletion) |
+
+There are no Habit, streak or badge fields. HabitEngine derives them from
+TaskCompletion + PausePeriod + RecurrenceRule. Thresholds (5 / 8) are app settings.
 | Reminder | owner, fireDate / offset |
 
 ---
@@ -159,8 +203,8 @@ The code is split so that the hard logic doesn't depend on any of them:
 ```
 Packages/TrackerCore/          ← pure Swift package: builds and tests on Linux AND macOS
   Sources/TrackerCore/
-    Domain/      plain structs: GoalSnapshot, TaskSnapshot, HabitLogSnapshot, RecurrenceRule…
-    Engines/     ProgressEngine, RecurrenceEngine, StreakEngine, PaceForecaster
+    Domain/      plain structs: GoalSnapshot, TaskSnapshot, CompletionSnapshot, PausePeriod, RecurrenceRule…
+    Engines/     ProgressEngine, RecurrenceEngine, HabitEngine (streaks, badges, grace passes), PaceForecaster
     Backup/      Codable JSON schema (v1), CSV writer, import diff/merge
     Scheduling/  NotificationPlanner (decides WHAT to schedule; no iOS APIs)
   Tests/TrackerCoreTests/
@@ -256,7 +300,7 @@ used Mac mini. No code changes are needed.
 | **1. Tasks MVP** | Task CRUD, categories, priorities, due dates, subtasks, Today and Tasks screens | Usable daily to-do list |
 | **2. Goals** | All 7 goal types, milestones, task↔goal links, progress entries, Goals dashboard (ProgressEngine + roll-up rules fully tested) | Goals update from completed work |
 | **3. Time** | Recurrence (RecurrenceEngine), period scopes, notifications with actions | Replaces Reminders |
-| **4. Habits** | Habits, logs, StreakEngine, habit and frequency goals | Replaces a habit tracker |
+| **4. Habits** | HabitEngine (badge, grace pass, pause rules §3.1), Habits tab, pause button, habit-based and frequency goals | Recurring tasks earn and lose Habit badges |
 | **5. Insights** | Charts, pace forecasting | Analytics screen |
 | **6. Polish and security** | Face ID, widgets, icon, haptics, accessibility, dark mode | Feels finished |
 | **7. Data ownership** | JSON/CSV export, import with preview, auto-backup | Data is portable |
@@ -286,10 +330,10 @@ Linux first, then the SwiftUI screens, then a CI build and screenshot review.
 |---|---|---|
 | 1 | Devices | iPhone only |
 | 2 | Goal structure | Flexible hierarchy (§2). Milestones always belong to a goal |
+| 3 | Habits | Earned badge on fixed-schedule recurring tasks (5 in a row). Grace pass every 8, max 1. Pause allowed (§3.1) |
 
 ## 10. Open questions
 
-3. Habits separate from recurring tasks (current plan), or merged?
 4. Duration goals: manual time entry only, or a built-in task timer?
 5. Look and feel: stock Apple style, or a custom visual identity?
 6. Repo scope: the README calls this repo a "one stop shop for different
