@@ -306,19 +306,19 @@ SwiftData, SwiftUI, WidgetKit and UserNotifications do **not** exist on Linux.
 The code is split so that the hard logic doesn't depend on any of them:
 
 ```
-Packages/
-  ShellCore/                   ← pure Swift: module registry types, backup envelope, shared date helpers
-  DesignSystem/                ← SwiftUI (iOS only): colors, type, spacing, reusable components
-  TrackerCore/                 ← pure Swift package: builds and tests on Linux AND macOS
+Packages/UtilityKit/           ← pure Swift package: builds and tests on Linux AND macOS
+  Sources/ShellCore/           module registry, app identity, launch options, App Group heartbeat
+                               (later: backup envelope, shared date helpers)
   Sources/TrackerCore/
     Domain/      plain structs: GoalSnapshot, TaskSnapshot, CompletionSnapshot, PausePeriod, RecurrenceRule…
     Engines/     ProgressEngine, RecurrenceEngine, HabitEngine (streaks, badges, grace passes), PaceForecaster
     Backup/      Codable JSON schema (v1), CSV writer, import diff/merge
     Scheduling/  NotificationPlanner (decides WHAT to schedule; no iOS APIs)
-  Tests/TrackerCoreTests/
+  Tests/ShellCoreTests/, Tests/TrackerCoreTests/
 
 App/                            ← iOS only (built in CI on macOS)
   Shell/         app entry, navigation, lock screen, Settings, backup/sync services, module registry
+  DesignSystem/  colors, type, spacing, reusable components (SwiftUI, iOS only; Phase 0.5)
   Modules/
     Tracker/
       Models/      SwiftData @Model classes + mapping to/from TrackerCore snapshots
@@ -343,11 +343,11 @@ Rules:
 ## 6. Build and delivery pipeline (no Mac)
 
 ### 6.1 Linux workspace (Claude's session)
-- Swift toolchain for Linux. swift.org downloads are blocked by this
-  session's network, so install it through Ubuntu's `swiftlang` package or
-  ask for `download.swift.org` to be allowed.
-- `swift build && swift test` on TrackerCore. This is the fast loop
-  (seconds) for all engine work.
+- Swift toolchain: the official `swift:6.2-noble` Docker image. swift.org
+  downloads are blocked by this session's network, and Ubuntu 24.04 has no
+  Swift package.
+- `scripts/swift.sh test` runs `swift test` on `Packages/UtilityKit` inside
+  that image. This is the fast loop (seconds) for all engine work.
 
 ### 6.2 GitHub Actions workflows
 
