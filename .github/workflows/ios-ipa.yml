@@ -1,9 +1,21 @@
 name: ios-ipa
 
 # Builds an unsigned Release .ipa for installing with Sideloadly
-# (docs/SIDELOADING.md). Run it manually from the Actions tab.
+# (docs/SIDELOADING.md). Runs when app code changes, or manually from the
+# Actions tab (the manual button appears once this file is on `main`).
 on:
+  push:
+    paths:
+      - "App/**"
+      - "Widgets/**"
+      - "Packages/**"
+      - "project.yml"
+      - ".github/workflows/ios-ipa.yml"
   workflow_dispatch:
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   ipa:
@@ -29,6 +41,7 @@ jobs:
             -destination "generic/platform=iOS" \
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
             > build/xcodebuild.log 2>&1 || status=$?
           grep -E "error:|warning:|\*\* " build/xcodebuild.log || true
           if [ "$status" -ne 0 ]; then tail -n 80 build/xcodebuild.log; fi
