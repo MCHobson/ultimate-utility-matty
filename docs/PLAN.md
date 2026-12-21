@@ -1,6 +1,6 @@
 # Ultimate Utility — Plan
 
-Status: **draft, in planning** · Last updated: 2026-12-20
+Status: **draft, in planning** · Last updated: 2026-12-21
 
 A personal iPhone app that will hold **several utilities** over time (§1.1). The
 first and only one planned now is the **Task & Goal Tracker**. Most of this
@@ -306,18 +306,24 @@ arguments, visits each screen and attaches screenshots. CI exports them as a
 downloadable zip, and the PNGs can be committed to a `screenshots/` branch for
 review in GitHub.
 
-### 6.3 CI budget
-- This repo is **private**. GitHub's Free plan includes 2,000 minutes a month,
-  and macOS jobs count **10×**, so that's roughly **200 macOS minutes ≈ 20–30
-  app builds a month**. GitHub may be changing how this is billed, so check the
-  billing page.
-- Ways to stay inside it:
-  - Engine work tests on Linux runners only.
-  - macOS jobs run only on `main`, PRs and manual runs, never on every push.
-  - Cache build output (DerivedData).
-  - Cancel a run when a newer push supersedes it.
-- If that's not enough: make the repo public (standard runners are free), or
-  pay for extra minutes.
+### 6.3 CI budget and repo visibility (decided 2026-12-21: public)
+- The repo is **public** for now, so standard GitHub-hosted runners (Linux
+  and macOS) are free with no minute limit. Larger "XL" runners are always
+  paid and aren't used.
+- **Public repo rules:**
+  - No personal data, real exports or backups, or screenshots of real data
+    ever go in the repo. CI screenshots use demo data only.
+  - Signing certificates, profiles and App Store Connect keys live only in
+    GitHub Actions **secrets**, never in files.
+  - Commits use GitHub's no-reply email address. It already does.
+- **If the repo goes private again:** the Free plan includes 2,000 minutes a
+  month and macOS counts 10×, roughly 200 macOS minutes or 20–30 app builds
+  (GitHub may be changing this billing, so check the billing page). The
+  workflows are designed for that from the start:
+  - Engine tests on Linux.
+  - macOS only on `main`, PRs and manual runs.
+  - Build caching.
+  - Superseded runs cancelled.
 
 ### 6.4 Installing on the phone
 **Before paying:** Sideloadly (Windows) + free Apple ID.
@@ -370,7 +376,7 @@ Linux first, then the SwiftUI screens, then a CI build and screenshot review.
 |---|---|
 | Foundation differs between Linux and Apple platforms (Calendar/DateFormatter edge cases) | Engine tests also run on the macOS CI job, and Apple's result is what counts |
 | Slow fix cycle for UI and compile errors | Keep the app layer thin, use small PRs, cache builds |
-| macOS CI minutes run out | Budget rules in §6.3 |
+| macOS CI minutes run out (only if the repo goes private) | Budget rules in §6.3 |
 | Free-account sideload drops widgets / App Groups | Test in Phase 0. Widgets may wait for the paid account |
 | SwiftData + CloudKit migration pain | Follow the sync-ready model rules from day one |
 | Scope creep from future modules | No second module until tracker v1 is done (§1.1) |
@@ -389,10 +395,10 @@ Linux first, then the SwiftUI screens, then a CI build and screenshot review.
 | 4 | Time tracking | Both: task/goal timer and manual entry |
 | 5 | Visual style | Custom visual identity, designed in Phase 0.5 |
 | 6 | App scope | Multi-utility app. Tracker is module 1. Future modules are examples only (§1.1) |
+| 7 | Repo visibility | Public for now (free macOS CI). May go private later. Workflows stay budget-friendly either way (§6.3) |
 
 ## 10. Open questions
 
-7. Keep the repo private (limited macOS minutes) or make it public (free CI)?
 8. Name of the overall app (the multi-utility shell) and bundle identifier
    (e.g. `com.<you>.<app>`). Does the tracker module get its own name?
 9. Design brief for Phase 0.5: a few mood words (e.g. calm, bold, playful,
