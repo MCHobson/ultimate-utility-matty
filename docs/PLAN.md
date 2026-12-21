@@ -1,14 +1,22 @@
 # Ultimate Utility — Plan
 
-Status: **Phase 0 in progress.** Built and verified in CI (2026-12-21):
-- Logic package tested on Linux and macOS.
-- App and widget build.
-- Screenshot tour published to the `ci-screenshots` branch.
-- Unsigned `.ipa` produced.
-
-Remaining before Phase 0 is done: install the `.ipa` on the iPhone with
-Sideloadly, and check the widget / App Group (see the Today screen's "Shared
-storage" section). · Last updated: 2026-12-21
+Status (2026-12-21):
+- **Phase 0, built and verified in CI:**
+  - Logic package tested on Linux and macOS.
+  - App and widget build.
+  - Screenshot tour published to the `ci-screenshots` branch.
+  - Unsigned `.ipa` produced.
+  - Still open: the on-device Sideloadly and widget check. Deferred at the
+    owner's request until the app does more.
+- **Phase 0.5, in review:** design canvas with the style sheet and Today
+  Option A (compact, light and dark) vs Option B (balanced):
+  https://claude.ai/artifact/EXM2dTQ14meroxfdiLNqE4. It's private to the
+  owner.
+- **Phase 1, started:** task logic in TrackerCore:
+  - `TaskSnapshot`
+  - due status (overdue / due today / upcoming)
+  - Today summary metrics
+  - priority queue ordering · Last updated: 2026-12-21
 
 A personal iPhone app that will hold **several utilities** over time (§1.2). The
 first and only one planned now is the **Task & Goal Tracker**. Most of this

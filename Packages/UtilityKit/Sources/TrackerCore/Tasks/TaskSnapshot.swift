@@ -1,0 +1,48 @@
+import Foundation
+
+/// A plain, platform-independent copy of a task, as the engines see it.
+/// The app maps its SwiftData models to and from this type.
+public struct TaskSnapshot: Identifiable, Hashable, Sendable {
+    public var id: UUID
+    public var title: String
+    public var priority: Priority
+    /// When the task is due. With `hasDueTime == false` only the day counts.
+    public var dueDate: Date?
+    public var hasDueTime: Bool
+    public var completedAt: Date?
+    public var createdAt: Date
+    public var categoryID: UUID?
+    public var goalID: UUID?
+
+    public init(
+        id: UUID = UUID(),
+        title: String,
+        priority: Priority = .none,
+        dueDate: Date? = nil,
+        hasDueTime: Bool = false,
+        completedAt: Date? = nil,
+        createdAt: Date = Date(),
+        categoryID: UUID? = nil,
+        goalID: UUID? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.priority = priority
+        self.dueDate = dueDate
+        self.hasDueTime = hasDueTime
+        self.completedAt = completedAt
+        self.createdAt = createdAt
+        self.categoryID = categoryID
+        self.goalID = goalID
+    }
+
+    public var isCompleted: Bool { completedAt != nil }
+}
+
+/// Whether a goal is ahead of, on, or behind the pace needed to finish on time.
+/// Used as a tie-breaker in the priority queue and for the ▲ ● ▼ indicators.
+public enum GoalPace: Int, Comparable, Sendable {
+    case behind = 0, onTrack, ahead
+
+    public static func < (lhs: GoalPace, rhs: GoalPace) -> Bool { lhs.rawValue < rhs.rawValue }
+}
