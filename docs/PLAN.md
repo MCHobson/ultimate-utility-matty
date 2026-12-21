@@ -1,8 +1,8 @@
 # Ultimate Utility — Plan
 
-Status: **draft, in planning** · Last updated: 2026-12-21
+Status: **plan complete — ready for Phase 0** · Last updated: 2026-12-21
 
-A personal iPhone app that will hold **several utilities** over time (§1.1). The
+A personal iPhone app that will hold **several utilities** over time (§1.2). The
 first and only one planned now is the **Task & Goal Tracker**. Most of this
 document is about it.
 
@@ -29,9 +29,43 @@ the owner's own iCloud account.
 | Phone installs (before paying) | Unsigned `.ipa` from CI, installed with **Sideloadly** on Windows using a free Apple ID (re-install every 7 days) |
 | Phone installs (after paying $99/yr) | TestFlight, with signing done in CI |
 | Visual style | **Custom visual identity** (own palette, type, components). Designed and approved as mockups before the SwiftUI work (Phase 0.5) |
-| App shape | **Multi-utility app**: a shared shell plus modules. Tracker is module 1 (§1.1) |
+| Names | App: **Utility** (home screen) · Tracker section: **Tracker** · Bundle ID: **`com.mchobson.utility`**. Names can change anytime. The bundle ID is locked before TestFlight/iCloud setup |
+| App shape | **Multi-utility app**: a shared shell plus modules. Tracker is module 1 (§1.2) |
 
-### 1.1 Multi-utility app (decided 2026-12-20)
+### 1.1 Design brief (decided 2026-12-21)
+
+**Mood: minimal but informative, with smooth transitions.**
+
+- **Minimal:** generous whitespace, one primary action per screen, few borders
+  and no decoration. Detail is shown on demand (tap to expand, detail screens)
+  instead of all at once.
+- **Informative:** every list row and card shows its key status at a glance:
+  progress ring or bar, due date, streak or 🏅 badge, priority. Numbers are
+  shown where they matter, like "$90 / $100" or "4/5 to habit".
+- **Smooth transitions:**
+  - Spring-based animations, and shared-element transitions from card to
+    detail.
+  - Animated progress and ring fills, and satisfying completion feedback
+    (check animation plus a light haptic).
+  - All of it honors iOS **Reduce Motion** (falls back to fades).
+- **Color: no preference, as long as colors complement each other and stay
+  easy to tell apart.** The approach:
+  - Neutral base (background, surfaces, text) plus **one accent color** for
+    primary actions.
+  - A **curated category palette** of about 8 hues, chosen to look
+    harmonious together while staying distinguishable, including for common
+    color-blindness types. Each is checked with a contrast and color-blindness
+    validator before approval.
+  - **Semantic colors** for meaning: success/complete, warning/due soon,
+    danger/overdue, and the habit/streak highlight. Each has a distinct hue
+    and is never reused as a category color.
+  - Color is never the only signal. Priority, status and category also use
+    an icon, label or shape.
+  - Light and dark variants of every color. Text meets WCAG AA contrast.
+- **Typography:** the iOS system font (SF Pro) with a small, strict type scale.
+  Rounded numerals for stats. Supports Dynamic Type (the user's text size).
+
+### 1.2 Multi-utility app (decided 2026-12-20)
 
 The app is meant to grow to hold more personal utilities later. Possible
 examples: a notes section for half-baked ideas, or a year-over-year salary
@@ -355,7 +389,7 @@ used Mac mini. No code changes are needed.
 | Phase | Scope | Done when |
 |---|---|---|
 | **0. Foundations** | Linux Swift toolchain, ShellCore + TrackerCore package skeletons, XcodeGen project, shell with module registry, "hello" app + widget stub, all 3 CI workflows, first screenshot, first Sideloadly install | Hello app runs on the phone from a CI-built `.ipa`, and the widget-on-free-account question is answered |
-| **0.5 Design** | Design brief → mockups of the palette, typography, components and key screens (Today, Goal detail, Habits) in light and dark, plus app icon direction. Reviewed as images or pages here, then built as the `DesignSystem` package | Visual identity approved |
+| **0.5 Design** | Design brief (§1.1) → mockups of the palette, typography, components and key screens (Today, Goal detail, Habits) in light and dark, plus app icon direction. Reviewed as images or pages here, then built as the `DesignSystem` package | Visual identity approved |
 | **1. Tasks MVP** | Task CRUD, categories, priorities, due dates, subtasks, Today and Tasks screens | Usable daily to-do list |
 | **2. Goals** | All 7 goal types, milestones, task↔goal links, progress entries, manual time entries, Goals dashboard (ProgressEngine + roll-up rules fully tested) | Goals update from completed work |
 | **3. Time** | Recurrence (RecurrenceEngine), period scopes, notifications with actions, task timer | Replaces Reminders |
@@ -379,7 +413,7 @@ Linux first, then the SwiftUI screens, then a CI build and screenshot review.
 | macOS CI minutes run out (only if the repo goes private) | Budget rules in §6.3 |
 | Free-account sideload drops widgets / App Groups | Test in Phase 0. Widgets may wait for the paid account |
 | SwiftData + CloudKit migration pain | Follow the sync-ready model rules from day one |
-| Scope creep from future modules | No second module until tracker v1 is done (§1.1) |
+| Scope creep from future modules | No second module until tracker v1 is done (§1.2) |
 | Custom design looks off on a real device | Mockups at real iPhone sizes, CI simulator screenshots, and an early Sideloadly install |
 | Can't check UI by hand | Demo data, screenshot tour in light and dark, and accessibility audit in the UI tests |
 
@@ -394,12 +428,11 @@ Linux first, then the SwiftUI screens, then a CI build and screenshot review.
 | 3 | Habits | Earned badge on fixed-schedule recurring tasks (5 in a row). Grace pass every 8, max 1. Pause allowed (§3.1) |
 | 4 | Time tracking | Both: task/goal timer and manual entry |
 | 5 | Visual style | Custom visual identity, designed in Phase 0.5 |
-| 6 | App scope | Multi-utility app. Tracker is module 1. Future modules are examples only (§1.1) |
+| 6 | App scope | Multi-utility app. Tracker is module 1. Future modules are examples only (§1.2) |
 | 7 | Repo visibility | Public for now (free macOS CI). May go private later. Workflows stay budget-friendly either way (§6.3) |
+| 8 | Names | App "Utility", section "Tracker", bundle ID `com.mchobson.utility` (placeholders, renameable; bundle ID locked before TestFlight/iCloud) |
+| 9 | Design brief | Minimal but informative, smooth transitions, harmonious but distinguishable colors (§1.1) |
 
 ## 10. Open questions
 
-8. Name of the overall app (the multi-utility shell) and bundle identifier
-   (e.g. `com.<you>.<app>`). Does the tracker module get its own name?
-9. Design brief for Phase 0.5: a few mood words (e.g. calm, bold, playful,
-   minimal), colors you like or hate, and apps or sites whose look you admire.
+None. All planning questions are answered. New questions get added here as they come up.
