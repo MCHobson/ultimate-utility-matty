@@ -1,0 +1,81 @@
+# XcodeGen spec. CI runs `xcodegen generate` to create Utility.xcodeproj;
+# the generated project is not committed.
+name: Utility
+options:
+  bundleIdPrefix: com.mchobson
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+packages:
+  UtilityKit:
+    path: Packages/UtilityKit
+targets:
+  Utility:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: UtilityKit
+        product: ShellCore
+      - package: UtilityKit
+        product: TrackerCore
+      - target: UtilityWidgets
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Utility
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: App/Utility.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.mchobson.utility]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mchobson.utility
+  UtilityWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets]
+    dependencies:
+      - package: UtilityKit
+        product: ShellCore
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Utility Widgets
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widgets/UtilityWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.mchobson.utility]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mchobson.utility.widgets
+  UtilityUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Utility
+    info:
+      path: UITests/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mchobson.utility.uitests
+schemes:
+  Utility:
+    build:
+      targets:
+        Utility: all
+        UtilityUITests: [test]
+    test:
+      targets: [UtilityUITests]

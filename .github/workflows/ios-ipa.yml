@@ -1,0 +1,60 @@
+name: ios-ipa
+
+# Builds an unsigned Release .ipa for installing with Sideloadly
+# (docs/SIDELOADING.md). Run it manually from the Actions tab.
+on:
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build for device (unsigned)
+        run: |
+          mkdir -p build
+          status=0
+          xcodebuild build \
+            -project Utility.xcodeproj \
+            -scheme Utility \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            > build/xcodebuild.log 2>&1 || status=$?
+          grep -E "error:|warning:|\*\* " build/xcodebuild.log || true
+          if [ "$status" -ne 0 ]; then tail -n 80 build/xcodebuild.log; fi
+          exit "$status"
+
+      - name: Embed entitlements (ad-hoc signature)
+        # Unsigned builds carry no entitlements. An ad-hoc signature embeds the
+        # App Group entitlement so Sideloadly can carry it over when it re-signs.
+        run: |
+          APP=build/DerivedData/Build/Products/Release-iphoneos/Utility.app
+          codesign --force --sign - --entitlements Widgets/UtilityWidgets.entitlements \
+            "$APP/PlugIns/UtilityWidgets.appex"
+          codesign --force --sign - --entitlements App/Utility.entitlements "$APP"
+          codesign -d --entitlements - "$APP" || true
+
+      - name: Package .ipa
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/Utility.app build/ipa/Payload/
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" build/ipa/Payload/Utility.app/Info.plist)
+          (cd build/ipa && zip -qry "../Utility-${VERSION}-${GITHUB_RUN_NUMBER}.ipa" Payload)
+          ls -la build/*.ipa
+
+      - name: Upload .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Utility-ipa
+          path: build/*.ipa
+          if-no-files-found: error

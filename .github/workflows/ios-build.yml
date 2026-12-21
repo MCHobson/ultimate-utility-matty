@@ -1,0 +1,83 @@
+name: ios-build
+
+# Full iPhone build on a macOS runner: generate the Xcode project, test the
+# logic package on macOS, build the app, run the UI screenshot tour, and upload
+# the test results and screenshots.
+on:
+  push:
+    paths-ignore: ["docs/**", "**.md"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain info
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Test UtilityKit on macOS
+        run: swift test --package-path Packages/UtilityKit
+
+      - name: Pick simulator
+        id: sim
+        run: echo "udid=$(scripts/pick-simulator.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Build and run UI screenshot tour
+        run: |
+          mkdir -p build
+          status=0
+          xcodebuild test \
+            -project Utility.xcodeproj \
+            -scheme Utility \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath build/UITests.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            > build/xcodebuild.log 2>&1 || status=$?
+          grep -E "error:|warning:|Test Case|\*\* " build/xcodebuild.log || true
+          if [ "$status" -ne 0 ]; then tail -n 80 build/xcodebuild.log; fi
+          exit "$status"
+
+      - name: Export screenshots
+        if: always()
+        run: |
+          mkdir -p build/screenshots
+          if [ -d build/UITests.xcresult ]; then
+            xcrun xcresulttool export attachments \
+              --path build/UITests.xcresult --output-path build/screenshots || true
+            python3 scripts/rename-screenshots.py build/screenshots || true
+          fi
+          ls -la build/screenshots || true
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: build/screenshots
+          if-no-files-found: warn
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            build/UITests.xcresult
+            build/xcodebuild.log
+          if-no-files-found: warn

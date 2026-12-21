@@ -1,0 +1,21 @@
+name: core-tests
+
+# Fast loop: the pure-Swift logic (Packages/UtilityKit) on Linux.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: core-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test UtilityKit
+        run: swift test --package-path Packages/UtilityKit
