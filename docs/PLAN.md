@@ -1,6 +1,14 @@
 # Ultimate Utility — Plan
 
-Status: **plan complete — ready for Phase 0** · Last updated: 2026-12-21
+Status: **Phase 0 in progress.** Built and verified in CI (2026-12-21):
+- Logic package tested on Linux and macOS.
+- App and widget build.
+- Screenshot tour published to the `ci-screenshots` branch.
+- Unsigned `.ipa` produced.
+
+Remaining before Phase 0 is done: install the `.ipa` on the iPhone with
+Sideloadly, and check the widget / App Group (see the Today screen's "Shared
+storage" section). · Last updated: 2026-12-21
 
 A personal iPhone app that will hold **several utilities** over time (§1.2). The
 first and only one planned now is the **Task & Goal Tracker**. Most of this
@@ -358,8 +366,14 @@ Rules:
 | `ios-ipa.yml` | macOS | manual | Unsigned Release build → package `.ipa` → upload artifact for Sideloadly |
 | `testflight.yml` | macOS | manual, later | Signed archive → upload to TestFlight (after the developer account is paid) |
 
-**Artifacts produced:** `.xcresult` test report, a PNG screenshot per screen
-(light and dark), the unsigned `.ipa`.
+**Artifacts produced:**
+- `.xcresult` test report.
+- A PNG screenshot per screen (light and dark). These are also published to
+  the `ci-screenshots` branch, one folder per source branch, rewritten as a
+  single commit each run. Claude's session can't download artifacts: its
+  network blocks the storage host.
+- The unsigned `.ipa`, built on every app-code push. The manual "Run workflow"
+  button only appears once the workflow is on `main`.
 
 **Screenshots:** a UI test launches the app with `-demoData -screen <name>`
 arguments, visits each screen and attaches screenshots. CI exports them as a
