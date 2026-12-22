@@ -169,6 +169,7 @@ struct GoalDetailView: View {
             Button("Add milestone", systemImage: "plus") {
                 milestoneEditor = .new(goal: goal)
             }
+            .accessibilityIdentifier("goal.addMilestone")
         } header: {
             Text("Milestones")
         } footer: {
@@ -197,6 +198,7 @@ struct GoalDetailView: View {
             Button("Add task", systemImage: "plus") {
                 taskEditor = .new(link: .goal(goal.id))
             }
+            .accessibilityIdentifier("goal.addTask")
         }
     }
 }

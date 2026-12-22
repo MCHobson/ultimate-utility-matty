@@ -76,6 +76,7 @@ struct MilestoneDetailView: View {
                     Button("Add task", systemImage: "plus") {
                         taskEditor = .new(link: .milestone(milestone.id))
                     }
+                    .accessibilityIdentifier("milestone.addTask")
                 }
             }
             .navigationTitle(milestone.title)
