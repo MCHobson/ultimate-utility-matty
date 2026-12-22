@@ -12,7 +12,10 @@ public struct TaskSnapshot: Identifiable, Hashable, Sendable {
     public var completedAt: Date?
     public var createdAt: Date
     public var categoryID: UUID?
+    /// The goal this task counts toward, if any. A task links to a goal
+    /// *or* a milestone, never both (PLAN.md §2).
     public var goalID: UUID?
+    public var milestoneID: UUID?
 
     public init(
         id: UUID = UUID(),
@@ -23,7 +26,8 @@ public struct TaskSnapshot: Identifiable, Hashable, Sendable {
         completedAt: Date? = nil,
         createdAt: Date = Date(),
         categoryID: UUID? = nil,
-        goalID: UUID? = nil
+        goalID: UUID? = nil,
+        milestoneID: UUID? = nil
     ) {
         self.id = id
         self.title = title
@@ -34,6 +38,7 @@ public struct TaskSnapshot: Identifiable, Hashable, Sendable {
         self.createdAt = createdAt
         self.categoryID = categoryID
         self.goalID = goalID
+        self.milestoneID = milestoneID
     }
 
     public var isCompleted: Bool { completedAt != nil }
