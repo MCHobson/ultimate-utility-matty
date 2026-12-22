@@ -1,0 +1,42 @@
+import Foundation
+import ShellCore
+import SwiftData
+
+/// Builds the app's single database, shared by every module (PLAN.md §1.2).
+enum AppStore {
+    /// Every module's model types. Add a new module's types here.
+    static let schema = Schema(versionedSchema: TrackerSchemaV1.self)
+
+    @MainActor
+    static func makeContainer(launch: LaunchOptions) -> ModelContainer {
+        do {
+            if launch.usesThrowawayStore {
+                let container = try ModelContainer(
+                    for: schema,
+                    configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+                )
+                if launch.useDemoData {
+                    DemoData.seed(into: container.mainContext)
+                }
+                return container
+            }
+            return try ModelContainer(
+                for: schema,
+                migrationPlan: TrackerMigrationPlan.self,
+                configurations: ModelConfiguration(url: storeURL())
+            )
+        } catch {
+            fatalError("Could not open the database: \(error)")
+        }
+    }
+
+    /// The App Group container when available, so widgets can read the data
+    /// later; otherwise the app's own Application Support folder.
+    private static func storeURL() -> URL {
+        let fileManager = FileManager.default
+        let base = fileManager.containerURL(forSecurityApplicationGroupIdentifier: AppIdentity.appGroupID)
+            ?? URL.applicationSupportDirectory
+        try? fileManager.createDirectory(at: base, withIntermediateDirectories: true)
+        return base.appending(path: "Utility.store")
+    }
+}

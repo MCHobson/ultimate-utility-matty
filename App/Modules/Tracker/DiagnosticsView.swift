@@ -9,6 +9,11 @@ struct DiagnosticsView: View {
 
     var body: some View {
         List {
+            Section {
+                Text("The Today screen is designed last, once tasks, goals and habits are built. For now this page shows build details.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
             Section("Build") {
                 LabeledContent("App", value: AppIdentity.displayName)
                 LabeledContent("Version", value: Bundle.main.versionString)

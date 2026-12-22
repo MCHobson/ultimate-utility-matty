@@ -1,7 +1,7 @@
 import XCTest
 
-/// Opens each Tracker screen in light and dark mode and attaches a screenshot.
-/// CI exports the attachments so screens can be reviewed without a Mac.
+/// Opens each Tracker screen with demo data in light and dark mode and
+/// attaches screenshots. CI publishes them to the ci-screenshots branch.
 final class ScreenshotTour: XCTestCase {
     private let screens = ["today", "tasks", "goals", "habits", "insights"]
 
@@ -13,18 +13,45 @@ final class ScreenshotTour: XCTestCase {
     func testCaptureEveryScreen() {
         for appearance in ["light", "dark"] {
             for screen in screens {
-                let app = XCUIApplication()
-                app.launchArguments = ["-screen", screen, "-appearance", appearance, "-demoData"]
-                app.launch()
+                let app = launch(screen: screen, appearance: appearance)
                 XCTAssertTrue(app.navigationBars[screen.capitalized].waitForExistence(timeout: 10),
                               "\(screen) did not open")
+                capture(app, "\(screen)-\(appearance)")
 
-                let attachment = XCTAttachment(screenshot: app.screenshot())
-                attachment.name = "\(screen)-\(appearance)"
-                attachment.lifetime = .keepAlways
-                add(attachment)
+                if screen == "tasks" {
+                    captureTaskSheets(app, appearance: appearance)
+                }
                 app.terminate()
             }
         }
+    }
+
+    @MainActor
+    private func captureTaskSheets(_ app: XCUIApplication, appearance: String) {
+        app.buttons["Add task"].tap()
+        XCTAssertTrue(app.navigationBars["New task"].waitForExistence(timeout: 5))
+        capture(app, "newtask-\(appearance)")
+        app.buttons["Cancel"].tap()
+
+        app.buttons["Submit practice test A"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Edit task"].waitForExistence(timeout: 5))
+        capture(app, "edittask-\(appearance)")
+        app.buttons["Cancel"].tap()
+    }
+
+    @MainActor
+    private func launch(screen: String, appearance: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-screen", screen, "-appearance", appearance, "-demoData"]
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    private func capture(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }

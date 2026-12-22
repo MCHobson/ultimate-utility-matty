@@ -1,0 +1,197 @@
+import SwiftData
+import SwiftUI
+import TrackerCore
+
+/// Create or edit a task. Changes are kept in a draft and only written when
+/// Save is tapped, so Cancel leaves the task untouched.
+struct TaskEditorView: View {
+    let target: TaskEditorTarget
+
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \TaskCategory.order) private var categories: [TaskCategory]
+
+    @State private var draft: TaskDraft
+    @State private var confirmingDelete = false
+    @FocusState private var focusedSubtask: UUID?
+
+    init(target: TaskEditorTarget) {
+        self.target = target
+        switch target {
+        case .new: _draft = State(initialValue: TaskDraft())
+        case .existing(let task): _draft = State(initialValue: TaskDraft(task: task))
+        }
+    }
+
+    private var isNew: Bool {
+        if case .new = target { return true }
+        return false
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Title", text: $draft.title)
+                        .accessibilityIdentifier("task.title")
+                    TextField("Notes", text: $draft.notes, axis: .vertical)
+                        .lineLimit(2...6)
+                }
+
+                Section("Priority") {
+                    Picker("Priority", selection: $draft.priority) {
+                        ForEach(Priority.allCases, id: \.self) { priority in
+                            Text(priority.title).tag(priority)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+
+                Section("Due") {
+                    Toggle("Due date", isOn: $draft.hasDueDate.animation())
+                    if draft.hasDueDate {
+                        DatePicker("Date", selection: $draft.dueDate, displayedComponents: .date)
+                        Toggle("Time", isOn: $draft.hasDueTime.animation())
+                        if draft.hasDueTime {
+                            DatePicker("Time", selection: $draft.dueDate, displayedComponents: .hourAndMinute)
+                        }
+                    }
+                }
+
+                Section("Category") {
+                    Picker("Category", selection: $draft.categoryID) {
+                        Text("None").tag(UUID?.none)
+                        ForEach(categories) { category in
+                            Text(category.name).tag(Optional(category.id))
+                        }
+                    }
+                    NavigationLink("Manage categories") {
+                        CategoriesView()
+                    }
+                }
+
+                Section("Subtasks") {
+                    ForEach($draft.subtasks) { $subtask in
+                        HStack(spacing: 10) {
+                            Button {
+                                subtask.isDone.toggle()
+                            } label: {
+                                Image(systemName: subtask.isDone ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(subtask.isDone ? Color.green : Color.secondary)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(subtask.isDone ? "Mark subtask not done" : "Complete subtask")
+                            TextField("Subtask", text: $subtask.title)
+                                .focused($focusedSubtask, equals: subtask.id)
+                                .strikethrough(subtask.isDone)
+                        }
+                    }
+                    .onDelete { draft.subtasks.remove(atOffsets: $0) }
+                    .onMove { draft.subtasks.move(fromOffsets: $0, toOffset: $1) }
+
+                    Button("Add subtask", systemImage: "plus") {
+                        let subtask = SubtaskDraft()
+                        draft.subtasks.append(subtask)
+                        focusedSubtask = subtask.id
+                    }
+                }
+
+                if !isNew {
+                    Section {
+                        Button("Delete task", role: .destructive) {
+                            confirmingDelete = true
+                        }
+                    }
+                }
+            }
+            .navigationTitle(isNew ? "New task" : "Edit task")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }
+                        .disabled(draft.trimmedTitle.isEmpty)
+                }
+            }
+            .confirmationDialog("Delete this task?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                Button("Delete task", role: .destructive) { deleteTask() }
+            }
+        }
+    }
+
+    private func save() {
+        let task: TaskItem
+        switch target {
+        case .new:
+            task = TaskItem(title: draft.trimmedTitle)
+            modelContext.insert(task)
+        case .existing(let existing):
+            task = existing
+        }
+        draft.apply(to: task, categories: categories, context: modelContext)
+        dismiss()
+    }
+
+    private func deleteTask() {
+        if case .existing(let task) = target {
+            modelContext.delete(task)
+        }
+        dismiss()
+    }
+}
+
+struct SubtaskDraft: Identifiable {
+    var id = UUID()
+    var title = ""
+    var isDone = false
+}
+
+struct TaskDraft {
+    var title = ""
+    var notes = ""
+    var priority: Priority = .none
+    var hasDueDate = false
+    var dueDate = Calendar.current.startOfDay(for: Date())
+    var hasDueTime = false
+    var categoryID: UUID?
+    var subtasks: [SubtaskDraft] = []
+
+    var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    init() {}
+
+    init(task: TaskItem) {
+        title = task.title
+        notes = task.notes
+        priority = task.priority
+        hasDueDate = task.dueDate != nil
+        dueDate = task.dueDate ?? Calendar.current.startOfDay(for: Date())
+        hasDueTime = task.hasDueTime
+        categoryID = task.category?.id
+        subtasks = task.sortedSubtasks.map { SubtaskDraft(title: $0.title, isDone: $0.isDone) }
+    }
+
+    func apply(to task: TaskItem, categories: [TaskCategory], context: ModelContext) {
+        task.title = trimmedTitle
+        task.notes = notes
+        task.priority = priority
+        if hasDueDate {
+            task.dueDate = hasDueTime ? dueDate : Calendar.current.startOfDay(for: dueDate)
+            task.hasDueTime = hasDueTime
+        } else {
+            task.dueDate = nil
+            task.hasDueTime = false
+        }
+        task.category = categories.first { $0.id == categoryID }
+
+        for old in task.subtasks ?? [] {
+            context.delete(old)
+        }
+        task.subtasks = subtasks
+            .filter { !$0.title.trimmingCharacters(in: .whitespaces).isEmpty }
+            .enumerated()
+            .map { index, draft in Subtask(title: draft.title, isDone: draft.isDone, order: index) }
+    }
+}

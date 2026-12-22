@@ -39,6 +39,12 @@ import Testing
         #expect(options.useDemoData)
     }
 
+    @Test func throwawayStoreFlags() {
+        #expect(LaunchOptions(arguments: ["-inMemory"]).usesThrowawayStore)
+        #expect(LaunchOptions(arguments: ["-demoData"]).usesThrowawayStore)
+        #expect(!LaunchOptions(arguments: []).usesThrowawayStore)
+    }
+
     @Test func ignoresUnknownAppearanceAndMissingValues() {
         #expect(LaunchOptions(arguments: ["-appearance", "sepia"]).appearance == .system)
         #expect(LaunchOptions(arguments: ["-screen"]).screen == nil)

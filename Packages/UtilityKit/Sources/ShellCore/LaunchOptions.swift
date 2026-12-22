@@ -9,16 +9,30 @@ public enum AppearanceOverride: String, Sendable, Equatable {
 /// specific screen with demo data in light or dark mode for screenshots.
 ///
 ///     -screen goals -appearance dark -demoData
+///
+/// `-demoData` seeds sample data into a throwaway in-memory store.
+/// `-inMemory` starts with an empty throwaway store (for UI tests).
+/// Neither ever touches the real on-device data.
 public struct LaunchOptions: Sendable, Equatable {
     public var screen: String?
     public var appearance: AppearanceOverride
     public var useDemoData: Bool
+    public var useEmptyInMemoryStore: Bool
 
-    public init(screen: String? = nil, appearance: AppearanceOverride = .system, useDemoData: Bool = false) {
+    public init(
+        screen: String? = nil,
+        appearance: AppearanceOverride = .system,
+        useDemoData: Bool = false,
+        useEmptyInMemoryStore: Bool = false
+    ) {
         self.screen = screen
         self.appearance = appearance
         self.useDemoData = useDemoData
+        self.useEmptyInMemoryStore = useEmptyInMemoryStore
     }
+
+    /// True when the app must not open the real on-device store.
+    public var usesThrowawayStore: Bool { useDemoData || useEmptyInMemoryStore }
 
     public init(arguments: [String]) {
         self.init()
@@ -34,6 +48,8 @@ public struct LaunchOptions: Sendable, Equatable {
                 appearance = value.flatMap { AppearanceOverride(rawValue: $0.lowercased()) } ?? .system
             case "-demoData":
                 useDemoData = true
+            case "-inMemory":
+                useEmptyInMemoryStore = true
             default:
                 break
             }

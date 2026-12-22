@@ -23,10 +23,11 @@ enum TrackerTab: String, CaseIterable, Identifiable {
 
     var phase: String {
         switch self {
-        case .today, .tasks: "Phase 1"
+        case .tasks: "Phase 1"
         case .goals: "Phase 2"
         case .habits: "Phase 4"
         case .insights: "Phase 5"
+        case .today: "Phase 6"
         }
     }
 }
@@ -54,9 +55,13 @@ struct TrackerRootView: View {
 
     @ViewBuilder
     private func screen(for tab: TrackerTab) -> some View {
-        if tab == .today {
+        switch tab {
+        case .today:
+            // Today is designed last (PLAN.md Phase 6), once the pieces exist.
             DiagnosticsView()
-        } else {
+        case .tasks:
+            TasksView()
+        default:
             ContentUnavailableView(
                 "Coming in \(tab.phase)",
                 systemImage: tab.systemImage,
