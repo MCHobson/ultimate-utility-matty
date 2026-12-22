@@ -42,7 +42,7 @@ final class TimerFlowTests: XCTestCase {
         logTime.tap()
         XCTAssertTrue(app.navigationBars["Log time"].waitForExistence(timeout: 10))
         app.buttons["30m"].tap()
-        app.buttons["Save"].firstMatch.tap()
+        app.navigationBars["Log time"].buttons["Save"].tap()
 
         XCTAssertTrue(app.navigationBars["Edit task"].waitForExistence(timeout: 10))
         let total = app.descendants(matching: .any)

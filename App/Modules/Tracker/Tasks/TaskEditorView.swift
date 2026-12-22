@@ -15,6 +15,7 @@ struct TaskEditorView: View {
 
     @State private var draft: TaskDraft
     @State private var confirmingDelete = false
+    @State private var timeEditor: TimeEntryEditorTarget?
     @FocusState private var focusedSubtask: UUID?
 
     init(target: TaskEditorTarget) {
@@ -127,7 +128,7 @@ struct TaskEditorView: View {
                 }
 
                 if case .existing(let task) = target {
-                    TimeSection(owner: .task(task))
+                    TimeSection(owner: .task(task)) { timeEditor = $0 }
                 }
 
                 if !isNew {
@@ -148,6 +149,9 @@ struct TaskEditorView: View {
                     Button("Save") { save() }
                         .disabled(draft.trimmedTitle.isEmpty)
                 }
+            }
+            .sheet(item: $timeEditor) { target in
+                TimeEntryEditorView(target: target)
             }
             .confirmationDialog("Delete this task?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Delete task", role: .destructive) { deleteTask() }

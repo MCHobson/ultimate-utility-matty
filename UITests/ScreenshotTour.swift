@@ -50,8 +50,9 @@ final class ScreenshotTour: XCTestCase {
         logTime.tap()
         XCTAssertTrue(app.navigationBars["Log time"].waitForExistence(timeout: 5))
         capture(app, "logtime-\(appearance)")
-        app.buttons["Cancel"].firstMatch.tap()
-        app.buttons["Cancel"].firstMatch.tap()
+        app.navigationBars["Log time"].buttons["Cancel"].tap()
+        XCTAssertTrue(app.navigationBars["Edit task"].waitForExistence(timeout: 5))
+        app.navigationBars["Edit task"].buttons["Cancel"].tap()
     }
 
     @MainActor

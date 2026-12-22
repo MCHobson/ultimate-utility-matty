@@ -11,6 +11,7 @@ struct GoalDetailView: View {
     @State private var milestoneEditor: MilestoneEditorTarget?
     @State private var taskEditor: TaskEditorTarget?
     @State private var loggingEntry = false
+    @State private var timeEditor: TimeEntryEditorTarget?
 
     var body: some View {
         if goal.isDeleted || goal.modelContext == nil {
@@ -61,6 +62,9 @@ struct GoalDetailView: View {
         }
         .sheet(item: $taskEditor) { target in
             TaskEditorView(target: target)
+        }
+        .sheet(item: $timeEditor) { target in
+            TimeEntryEditorView(target: target)
         }
         .sheet(isPresented: $loggingEntry) {
             ProgressEntryEditorView(goal: goal)
@@ -119,7 +123,7 @@ struct GoalDetailView: View {
 
     private func timeSection(graph: GoalGraph, now: Date) -> some View {
         TimeSection(owner: .goal(goal, includeTasks: true),
-                    total: ProgressEngine.loggedSeconds(under: goal.id, in: graph, now: now))
+                    total: ProgressEngine.loggedSeconds(under: goal.id, in: graph, now: now)) { timeEditor = $0 }
     }
 
     // MARK: Structure

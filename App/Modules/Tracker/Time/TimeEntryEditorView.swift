@@ -68,6 +68,21 @@ struct TimeEntryEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if isNew {
+                    Section("Duration ending now") {
+                        HStack {
+                            ForEach([15, 30, 60, 120], id: \.self) { minutes in
+                                Button(minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h") {
+                                    end = Date()
+                                    start = end.addingTimeInterval(-Double(minutes) * 60)
+                                }
+                                .buttonStyle(.bordered)
+                                .frame(maxWidth: .infinity)
+                            }
+                        }
+                    }
+                }
+
                 Section {
                     DatePicker("Start", selection: $start)
                     if case .existing(let entry) = target, entry.end == nil {
@@ -80,20 +95,6 @@ struct TimeEntryEditorView: View {
                 } footer: {
                     if let problem {
                         Text(problem.message).foregroundStyle(.red)
-                    }
-                }
-
-                if !stillRunning {
-                    Section("Quick set") {
-                        HStack {
-                            ForEach([15, 30, 60, 120], id: \.self) { minutes in
-                                Button(minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h") {
-                                    start = end.addingTimeInterval(-Double(minutes) * 60)
-                                }
-                                .buttonStyle(.bordered)
-                                .frame(maxWidth: .infinity)
-                            }
-                        }
                     }
                 }
 

@@ -78,11 +78,13 @@ struct TaskRow: View {
                 if let label {
                     Text(label.text)
                         .foregroundStyle(label.tone.color)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
                 if let category = task.category {
                     HStack(spacing: 4) {
                         Circle().fill(category.color).frame(width: 7, height: 7)
-                        Text(category.name)
+                        Text(category.name).lineLimit(1)
                     }
                 }
                 if let linkTitle {

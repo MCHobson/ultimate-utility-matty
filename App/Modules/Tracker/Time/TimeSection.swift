@@ -13,9 +13,11 @@ struct TimeSection: View {
     let owner: Owner
     /// Overrides the total, e.g. a goal's total that includes child goals.
     var total: TimeInterval?
+    /// Opens the time entry form. The screen presents it, not this section:
+    /// a sheet attached inside a list row is dropped when the row redraws.
+    let onEdit: (TimeEntryEditorTarget) -> Void
 
     @Environment(\.modelContext) private var modelContext
-    @State private var editorTarget: TimeEntryEditorTarget?
 
     private var entries: [TimeEntry] {
         switch owner {
@@ -58,12 +60,12 @@ struct TimeSection: View {
                 .accessibilityIdentifier("time.toggle")
             }
             Button("Log time", systemImage: "plus.circle") {
-                editorTarget = .new(newTarget)
+                onEdit(.new(newTarget))
             }
 
             ForEach(entries.prefix(30)) { entry in
                 Button {
-                    editorTarget = .existing(entry)
+                    onEdit(.existing(entry))
                 } label: {
                     TimeEntryRow(entry: entry, showsTarget: showsTargets)
                 }
@@ -75,9 +77,6 @@ struct TimeSection: View {
             }
         } header: {
             Text("Time")
-        }
-        .sheet(item: $editorTarget) { target in
-            TimeEntryEditorView(target: target)
         }
     }
 
