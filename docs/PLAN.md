@@ -27,7 +27,13 @@ Status (2026-12-22):
   - UI test that a task rolls up to its long-term goal
   - Milestone-based goals give partial credit for work inside auto-completing
     milestones; milestones marked by hand count only once marked.
-- **Next:** Phase 3 (timer), then Phase 4 (habits).
+- **Phase 3, built (plain styling):** time tracking:
+  - start/stop timer on tasks and goals; one runs at a time; survives closing the app
+  - running-timer bar above the tab bar, flagged after 8 hours with a Fix button
+  - manual entries (quick 15m/30m/1h/2h), edit and delete entries
+  - Time section on tasks and goals; task rows show logged time
+  - Not yet: Live Activity / Lock Screen timer (later, Phase 7 polish)
+- **Next:** Phase 4 (habits).
 
 A personal iPhone app that will hold **several utilities** over time (§1.2). The
 first and only one planned now is the **Task & Goal Tracker**. Most of this
