@@ -61,7 +61,7 @@ struct TasksView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("Add task", systemImage: "plus") {
-                    editorTarget = .new
+                    editorTarget = .new(link: .none)
                 }
             }
         }
@@ -88,7 +88,7 @@ struct TasksView: View {
 }
 
 enum TaskEditorTarget: Identifiable {
-    case new
+    case new(link: TaskLinkChoice)
     case existing(TaskItem)
 
     var id: String {

@@ -10,7 +10,7 @@ enum TrackerSchemaV1: VersionedSchema {
     static var versionIdentifier: Schema.Version { Schema.Version(1, 0, 0) }
 
     static var models: [any PersistentModel.Type] {
-        [TaskItem.self, Subtask.self, TaskCategory.self]
+        [TaskItem.self, Subtask.self, TaskCategory.self, Goal.self, Milestone.self, ProgressEntry.self, TimeEntry.self]
     }
 
     @Model
@@ -27,6 +27,11 @@ enum TrackerSchemaV1: VersionedSchema {
         var category: TaskCategory?
         @Relationship(deleteRule: .cascade, inverse: \Subtask.task)
         var subtasks: [Subtask]? = []
+        /// Counts toward this goal *or* this milestone, never both.
+        var goal: Goal?
+        var milestone: Milestone?
+        @Relationship(deleteRule: .cascade, inverse: \TimeEntry.task)
+        var timeEntries: [TimeEntry]? = []
 
         init(title: String, createdAt: Date = Date()) {
             self.title = title
@@ -67,6 +72,102 @@ enum TrackerSchemaV1: VersionedSchema {
     }
 }
 
+extension TrackerSchemaV1 {
+    @Model
+    final class Goal {
+        var id: UUID = UUID()
+        var title: String = ""
+        var notes: String = ""
+        /// `GoalHorizon.rawValue`
+        var horizonRaw: String = "longTerm"
+        /// `GoalMeasurement.rawValue`
+        var measurementRaw: String = "milestoneBased"
+        var targetValue: Double?
+        var startValue: Double?
+        /// Free text: "$", "lbs", "pages"…
+        var unit: String = ""
+        /// `FrequencyPeriod.rawValue`
+        var frequencyPeriodRaw: String = "week"
+        var startDate: Date = Date()
+        var dueDate: Date?
+        /// `GoalStatus.rawValue`
+        var statusRaw: String = "active"
+        var createdAt: Date = Date()
+
+        /// Short-term goals only: under a long-term goal *or* a milestone.
+        var parentGoal: Goal?
+        var parentMilestone: Milestone?
+        /// Deleting a goal keeps its short-term goals; they become standalone.
+        @Relationship(deleteRule: .nullify, inverse: \Goal.parentGoal)
+        var childGoals: [Goal]? = []
+        @Relationship(deleteRule: .cascade, inverse: \Milestone.goal)
+        var milestones: [Milestone]? = []
+        /// Deleting a goal keeps its tasks; they become unlinked.
+        @Relationship(deleteRule: .nullify, inverse: \TaskItem.goal)
+        var tasks: [TaskItem]? = []
+        @Relationship(deleteRule: .cascade, inverse: \ProgressEntry.goal)
+        var entries: [ProgressEntry]? = []
+        @Relationship(deleteRule: .cascade, inverse: \TimeEntry.goal)
+        var timeEntries: [TimeEntry]? = []
+
+        init(title: String) {
+            self.title = title
+        }
+    }
+
+    @Model
+    final class Milestone {
+        var id: UUID = UUID()
+        var title: String = ""
+        var dueDate: Date?
+        var completedAt: Date?
+        var autoComplete: Bool = true
+        var weight: Double = 1
+        var order: Int = 0
+        /// Always set in practice: milestones belong to a goal.
+        var goal: Goal?
+        @Relationship(deleteRule: .nullify, inverse: \Goal.parentMilestone)
+        var childGoals: [Goal]? = []
+        @Relationship(deleteRule: .nullify, inverse: \TaskItem.milestone)
+        var tasks: [TaskItem]? = []
+
+        init(title: String, order: Int) {
+            self.title = title
+            self.order = order
+        }
+    }
+
+    @Model
+    final class ProgressEntry {
+        var id: UUID = UUID()
+        var date: Date = Date()
+        var value: Double = 0
+        var note: String = ""
+        var goal: Goal?
+
+        init(value: Double, date: Date) {
+            self.value = value
+            self.date = date
+        }
+    }
+
+    @Model
+    final class TimeEntry {
+        var id: UUID = UUID()
+        var start: Date = Date()
+        /// nil while a timer is running.
+        var end: Date?
+        var note: String = ""
+        var task: TaskItem?
+        var goal: Goal?
+
+        init(start: Date, end: Date?) {
+            self.start = start
+            self.end = end
+        }
+    }
+}
+
 enum TrackerMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] { [TrackerSchemaV1.self] }
     static var stages: [MigrationStage] { [] }
@@ -75,3 +176,7 @@ enum TrackerMigrationPlan: SchemaMigrationPlan {
 typealias TaskItem = TrackerSchemaV1.TaskItem
 typealias Subtask = TrackerSchemaV1.Subtask
 typealias TaskCategory = TrackerSchemaV1.TaskCategory
+typealias Goal = TrackerSchemaV1.Goal
+typealias Milestone = TrackerSchemaV1.Milestone
+typealias ProgressEntry = TrackerSchemaV1.ProgressEntry
+typealias TimeEntry = TrackerSchemaV1.TimeEntry

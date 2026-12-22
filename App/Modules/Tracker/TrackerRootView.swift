@@ -61,6 +61,8 @@ struct TrackerRootView: View {
             DiagnosticsView()
         case .tasks:
             TasksView()
+        case .goals:
+            GoalsView()
         default:
             ContentUnavailableView(
                 "Coming in \(tab.phase)",

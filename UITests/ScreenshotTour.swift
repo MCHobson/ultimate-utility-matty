@@ -21,6 +21,9 @@ final class ScreenshotTour: XCTestCase {
                 if screen == "tasks" {
                     captureTaskSheets(app, appearance: appearance)
                 }
+                if screen == "goals" {
+                    captureGoalScreens(app, appearance: appearance)
+                }
                 app.terminate()
             }
         }
@@ -37,6 +40,23 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(app.navigationBars["Edit task"].waitForExistence(timeout: 5))
         capture(app, "edittask-\(appearance)")
         app.buttons["Cancel"].tap()
+    }
+
+    @MainActor
+    private func captureGoalScreens(_ app: XCUIApplication, appearance: String) {
+        app.buttons["Get AWS certified"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Get AWS certified"].waitForExistence(timeout: 5))
+        capture(app, "goaldetail-\(appearance)")
+
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Finish the course'")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Finish the course"].waitForExistence(timeout: 5))
+        capture(app, "milestone-\(appearance)")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        app.buttons["Save $100"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Save $100"].waitForExistence(timeout: 5))
+        capture(app, "numericgoal-\(appearance)")
     }
 
     @MainActor

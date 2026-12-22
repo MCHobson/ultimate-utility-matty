@@ -10,6 +10,8 @@ struct TaskEditorView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \TaskCategory.order) private var categories: [TaskCategory]
+    @Query(sort: \Goal.createdAt) private var goals: [Goal]
+    @Query private var milestones: [Milestone]
 
     @State private var draft: TaskDraft
     @State private var confirmingDelete = false
@@ -18,7 +20,10 @@ struct TaskEditorView: View {
     init(target: TaskEditorTarget) {
         self.target = target
         switch target {
-        case .new: _draft = State(initialValue: TaskDraft())
+        case .new(let link):
+            var draft = TaskDraft()
+            draft.link = link
+            _draft = State(initialValue: draft)
         case .existing(let task): _draft = State(initialValue: TaskDraft(task: task))
         }
     }
@@ -26,6 +31,15 @@ struct TaskEditorView: View {
     private var isNew: Bool {
         if case .new = target { return true }
         return false
+    }
+
+    /// Active goals, plus whatever the task is linked to now.
+    private var linkableGoals: [Goal] {
+        goals.filter { goal in
+            goal.status == .active || goal.status == .paused
+                || draft.link == .goal(goal.id)
+                || goal.sortedMilestones.contains { draft.link == .milestone($0.id) }
+        }
     }
 
     var body: some View {
@@ -68,6 +82,22 @@ struct TaskEditorView: View {
                     NavigationLink("Manage categories") {
                         CategoriesView()
                     }
+                }
+
+                Section {
+                    Picker("Counts toward", selection: $draft.link) {
+                        Text("Nothing").tag(TaskLinkChoice.none)
+                        ForEach(linkableGoals) { goal in
+                            Text(goal.title).tag(TaskLinkChoice.goal(goal.id))
+                            ForEach(goal.sortedMilestones) { milestone in
+                                Text("\(goal.title) › \(milestone.title)").tag(TaskLinkChoice.milestone(milestone.id))
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Goal")
+                } footer: {
+                    Text("Completing the task updates the goal's progress.")
                 }
 
                 Section("Subtasks") {
@@ -130,7 +160,7 @@ struct TaskEditorView: View {
         case .existing(let existing):
             task = existing
         }
-        draft.apply(to: task, categories: categories, context: modelContext)
+        draft.apply(to: task, categories: categories, goals: goals, milestones: milestones, context: modelContext)
         dismiss()
     }
 
@@ -140,6 +170,12 @@ struct TaskEditorView: View {
         }
         dismiss()
     }
+}
+
+enum TaskLinkChoice: Hashable {
+    case none
+    case goal(UUID)
+    case milestone(UUID)
 }
 
 struct SubtaskDraft: Identifiable {
@@ -156,6 +192,7 @@ struct TaskDraft {
     var dueDate = Calendar.current.startOfDay(for: Date())
     var hasDueTime = false
     var categoryID: UUID?
+    var link: TaskLinkChoice = .none
     var subtasks: [SubtaskDraft] = []
 
     var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -170,10 +207,21 @@ struct TaskDraft {
         dueDate = task.dueDate ?? Calendar.current.startOfDay(for: Date())
         hasDueTime = task.hasDueTime
         categoryID = task.category?.id
+        if let milestone = task.milestone {
+            link = .milestone(milestone.id)
+        } else if let goal = task.goal {
+            link = .goal(goal.id)
+        }
         subtasks = task.sortedSubtasks.map { SubtaskDraft(title: $0.title, isDone: $0.isDone) }
     }
 
-    func apply(to task: TaskItem, categories: [TaskCategory], context: ModelContext) {
+    func apply(
+        to task: TaskItem,
+        categories: [TaskCategory],
+        goals: [Goal],
+        milestones: [Milestone],
+        context: ModelContext
+    ) {
         task.title = trimmedTitle
         task.notes = notes
         task.priority = priority
@@ -185,6 +233,17 @@ struct TaskDraft {
             task.hasDueTime = false
         }
         task.category = categories.first { $0.id == categoryID }
+        switch link {
+        case .none:
+            task.goal = nil
+            task.milestone = nil
+        case .goal(let id):
+            task.goal = goals.first { $0.id == id }
+            task.milestone = nil
+        case .milestone(let id):
+            task.milestone = milestones.first { $0.id == id }
+            task.goal = nil
+        }
 
         for old in task.subtasks ?? [] {
             context.delete(old)

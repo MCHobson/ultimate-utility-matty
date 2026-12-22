@@ -23,7 +23,9 @@ extension TaskItem {
             hasDueTime: hasDueTime,
             completedAt: completedAt,
             createdAt: createdAt,
-            categoryID: category?.id
+            categoryID: category?.id,
+            goalID: goal?.id,
+            milestoneID: milestone?.id
         )
     }
 

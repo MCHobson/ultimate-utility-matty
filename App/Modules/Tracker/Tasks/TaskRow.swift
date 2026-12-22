@@ -60,7 +60,8 @@ struct TaskRow: View {
     private var metaLine: some View {
         let label = DueLabel(task: task.snapshot, in: dateContext)
         let subtasks = task.subtasks ?? []
-        if label != nil || task.category != nil || !subtasks.isEmpty {
+        let linkTitle = task.milestone?.title ?? task.goal?.title
+        if label != nil || task.category != nil || !subtasks.isEmpty || linkTitle != nil {
             HStack(spacing: 10) {
                 if let label {
                     Text(label.text)
@@ -71,6 +72,11 @@ struct TaskRow: View {
                         Circle().fill(category.color).frame(width: 7, height: 7)
                         Text(category.name)
                     }
+                }
+                if let linkTitle {
+                    Label(linkTitle, systemImage: "target")
+                        .labelStyle(.titleAndIcon)
+                        .lineLimit(1)
                 }
                 if !subtasks.isEmpty {
                     Label("\(subtasks.filter(\.isDone).count)/\(subtasks.count)", systemImage: "checklist")
