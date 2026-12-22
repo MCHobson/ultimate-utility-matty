@@ -46,6 +46,9 @@ struct TrackerRootView: View {
                     screen(for: tab)
                         .navigationTitle(tab.title)
                 }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    RunningTimerBar()
+                }
                 .tabItem { Label(tab.title, systemImage: tab.systemImage) }
                 .tag(tab)
                 .accessibilityIdentifier("tab.\(tab.rawValue)")

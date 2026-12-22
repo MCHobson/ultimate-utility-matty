@@ -40,6 +40,18 @@ final class ScreenshotTour: XCTestCase {
         XCTAssertTrue(app.navigationBars["Edit task"].waitForExistence(timeout: 5))
         capture(app, "edittask-\(appearance)")
         app.buttons["Cancel"].tap()
+
+        // Time section of a task with a running timer and a past session.
+        app.buttons["Watch module 4"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Edit task"].waitForExistence(timeout: 5))
+        let logTime = app.buttons["Log time"]
+        for _ in 0..<4 where !logTime.isHittable { app.swipeUp() }
+        capture(app, "tasktime-\(appearance)")
+        logTime.tap()
+        XCTAssertTrue(app.navigationBars["Log time"].waitForExistence(timeout: 5))
+        capture(app, "logtime-\(appearance)")
+        app.buttons["Cancel"].firstMatch.tap()
+        app.buttons["Cancel"].firstMatch.tap()
     }
 
     @MainActor
@@ -57,6 +69,11 @@ final class ScreenshotTour: XCTestCase {
         app.buttons["Save $100"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Save $100"].waitForExistence(timeout: 5))
         capture(app, "numericgoal-\(appearance)")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        app.buttons["Study for 100 hours"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Study for 100 hours"].waitForExistence(timeout: 5))
+        capture(app, "durationgoal-\(appearance)")
     }
 
     @MainActor

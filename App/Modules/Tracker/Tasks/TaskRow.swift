@@ -44,6 +44,11 @@ struct TaskRow: View {
         }
     }
 
+    /// Finished time only; a running timer shows as "Running" instead.
+    private var loggedSeconds: TimeInterval {
+        TimeTotals.total((task.timeEntries ?? []).filter { $0.end != nil }.map(\.snapshot), now: dateContext.now)
+    }
+
     /// e.g. "High priority, Overdue 1d, Study, 1 of 3 subtasks"
     private var accessibilitySummary: String {
         var parts: [String] = []
@@ -52,6 +57,11 @@ struct TaskRow: View {
         if let category = task.category { parts.append(category.name) }
         let subtasks = task.subtasks ?? []
         if !subtasks.isEmpty { parts.append("\(subtasks.filter(\.isDone).count) of \(subtasks.count) subtasks") }
+        if TimerActions.runningEntry(for: task) != nil {
+            parts.append("Timer running")
+        } else if loggedSeconds > 0 {
+            parts.append("\(DurationText.short(loggedSeconds)) logged")
+        }
         if task.isCompleted { parts.append("Completed") }
         return parts.joined(separator: ", ")
     }
@@ -61,7 +71,9 @@ struct TaskRow: View {
         let label = DueLabel(task: task.snapshot, in: dateContext)
         let subtasks = task.subtasks ?? []
         let linkTitle = task.milestone?.title ?? task.goal?.title
-        if label != nil || task.category != nil || !subtasks.isEmpty || linkTitle != nil {
+        let timerRunning = TimerActions.runningEntry(for: task) != nil
+        let logged = loggedSeconds
+        if label != nil || task.category != nil || !subtasks.isEmpty || linkTitle != nil || timerRunning || logged > 0 {
             HStack(spacing: 10) {
                 if let label {
                     Text(label.text)
@@ -80,6 +92,14 @@ struct TaskRow: View {
                 }
                 if !subtasks.isEmpty {
                     Label("\(subtasks.filter(\.isDone).count)/\(subtasks.count)", systemImage: "checklist")
+                        .labelStyle(CompactLabelStyle())
+                }
+                if timerRunning {
+                    Label("Running", systemImage: "timer")
+                        .labelStyle(CompactLabelStyle())
+                        .foregroundStyle(.tint)
+                } else if logged > 0 {
+                    Label(DurationText.short(logged), systemImage: "timer")
                         .labelStyle(CompactLabelStyle())
                 }
             }

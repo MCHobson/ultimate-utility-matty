@@ -126,6 +126,10 @@ struct TaskEditorView: View {
                     }
                 }
 
+                if case .existing(let task) = target {
+                    TimeSection(owner: .task(task))
+                }
+
                 if !isNew {
                     Section {
                         Button("Delete task", role: .destructive) {

@@ -11,7 +11,6 @@ struct GoalDetailView: View {
     @State private var milestoneEditor: MilestoneEditorTarget?
     @State private var taskEditor: TaskEditorTarget?
     @State private var loggingEntry = false
-    @State private var loggingTime = false
 
     var body: some View {
         if goal.isDeleted || goal.modelContext == nil {
@@ -66,9 +65,6 @@ struct GoalDetailView: View {
         .sheet(isPresented: $loggingEntry) {
             ProgressEntryEditorView(goal: goal)
         }
-        .sheet(isPresented: $loggingTime) {
-            TimeEntryEditorView(goal: goal)
-        }
     }
 
     private func overview(progress: GoalProgress, pace: GoalPace) -> some View {
@@ -122,33 +118,8 @@ struct GoalDetailView: View {
     }
 
     private func timeSection(graph: GoalGraph, now: Date) -> some View {
-        let hours = ProgressEngine.loggedSeconds(under: goal.id, in: graph, now: now) / 3600
-        let direct = goal.timeEntries ?? []
-        let fromTasks = (goal.tasks ?? []).flatMap { $0.timeEntries ?? [] }
-        let entries = (direct + fromTasks).sorted { $0.start > $1.start }
-        return Section {
-            Button("Log time", systemImage: "plus.circle") { loggingTime = true }
-            LabeledContent("Total logged", value: String(format: "%.1f h", hours))
-            ForEach(entries.prefix(20)) { entry in
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(entry.start.formatted(date: .abbreviated, time: .omitted))
-                        if let task = entry.task {
-                            Text(task.title).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    Spacer()
-                    Text(Duration.seconds(entry.snapshot.duration(now: now))
-                        .formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))
-                        .monospacedDigit()
-                }
-            }
-            .onDelete { offsets in
-                for index in offsets { modelContext.delete(entries[index]) }
-            }
-        } header: {
-            Text("Time")
-        }
+        TimeSection(owner: .goal(goal, includeTasks: true),
+                    total: ProgressEngine.loggedSeconds(under: goal.id, in: graph, now: now))
     }
 
     // MARK: Structure

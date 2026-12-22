@@ -30,6 +30,14 @@ struct TasksView: View {
                             } onOpen: {
                                 editorTarget = .existing(item)
                             }
+                            .swipeActions(edge: .leading) {
+                                let running = TimerActions.runningEntry(for: item) != nil
+                                Button(running ? "Stop timer" : "Start timer",
+                                       systemImage: running ? "stop.fill" : "play.fill") {
+                                    withAnimation(.snappy) { TimerActions.toggle(task: item, in: modelContext) }
+                                }
+                                .tint(running ? .orange : .accentColor)
+                            }
                         }
                     }
                     .onDelete { offsets in

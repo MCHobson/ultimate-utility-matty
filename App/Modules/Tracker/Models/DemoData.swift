@@ -111,13 +111,23 @@ enum DemoData {
             entry.goal = study100
         }
 
-        _ = task("Submit practice test A", .high, due: day(-1), category: study,
+        let practiceA = task("Submit practice test A", .high, due: day(-1), category: study,
                  subtasks: [("Review weak areas", true), ("Take the test", false), ("Log the score", false)],
                  milestone: practice)
+        let reviewTime = TimeEntry(start: day(-2, hour: 18), end: day(-2, hour: 19).addingTimeInterval(20 * 60))
+        context.insert(reviewTime)
+        reviewTime.task = practiceA
         _ = task("Practice test B", .medium, due: day(10), category: study, milestone: practice)
         _ = task("Book the exam", due: day(30), category: study, milestone: exam)
         _ = task("Set aside $10 from paycheck", .medium, due: day(0), category: money, goal: savings)
-        _ = task("Watch module 4", .medium, due: day(0, hour: 17), timed: true, category: study, goal: modules)
+        let module4 = task("Watch module 4", .medium, due: day(0, hour: 17), timed: true, category: study, goal: modules)
+        // A timer started 25 minutes ago, plus earlier sessions on the same task.
+        let running = TimeEntry(start: now.addingTimeInterval(-25 * 60), end: nil)
+        context.insert(running)
+        running.task = module4
+        let earlier = TimeEntry(start: day(-1, hour: 20), end: day(-1, hour: 20).addingTimeInterval(50 * 60))
+        context.insert(earlier)
+        earlier.task = module4
         _ = task("Read 20 pages", .low, due: day(0), category: health)
         _ = task("Renew car registration", .low, due: day(4), category: admin)
         _ = task("Book dentist appointment", due: day(9), category: health)
