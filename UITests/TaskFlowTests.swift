@@ -24,12 +24,12 @@ final class TaskFlowTests: XCTestCase {
 
         let row = app.buttons["Buy milk"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), "new task should appear in the list")
-        XCTAssertTrue(app.staticTexts["No date · 1"].exists)
+        XCTAssertTrue(header(app, "No date · 1").exists)
 
         // Complete, then it moves to Completed
         app.buttons["Complete Buy milk"].tap()
         XCTAssertTrue(app.buttons["Mark Buy milk not done"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Completed · 1"].exists)
+        XCTAssertTrue(header(app, "Completed · 1").waitForExistence(timeout: 5))
 
         // Edit: add a subtask and a high priority
         row.tap()
@@ -64,5 +64,10 @@ final class TaskFlowTests: XCTestCase {
         name.typeText("Study")
         app.buttons["Save"].tap()
         XCTAssertTrue(app.buttons["Study"].waitForExistence(timeout: 5))
+    }
+
+    /// List section headers are shown uppercased, so match ignoring case.
+    private func header(_ app: XCUIApplication, _ text: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", text)).firstMatch
     }
 }
