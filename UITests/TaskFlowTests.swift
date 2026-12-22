@@ -67,6 +67,7 @@ final class TaskFlowTests: XCTestCase {
     }
 
     /// List section headers are shown uppercased, so match ignoring case.
+    @MainActor
     private func header(_ app: XCUIApplication, _ text: String) -> XCUIElement {
         app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", text)).firstMatch
     }
