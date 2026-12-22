@@ -134,7 +134,9 @@ private func progress(_ goal: GoalSnapshot, _ graph: GoalGraph) -> GoalProgress 
         let top = progress(aws, graph)
         #expect(top.current == 1)
         #expect(top.target == 3)
-        #expect(abs(top.fraction - 1.0 / 3) < 0.0001)
+        // Course done (1) + practice half done (0.5) + exam (0), equal weights.
+        #expect(abs(top.fraction - 0.5) < 0.0001)
+        #expect(!top.isComplete)
     }
 
     @Test func manualMilestoneAndWeights() {

@@ -224,6 +224,17 @@ struct LinkedTaskRows: View {
 
 struct MilestoneRow: View {
     let milestone: Milestone
+
+    /// "1 short-term goal · 2 of 3 tasks", or "Nothing added yet".
+    static func contents(of milestone: Milestone) -> String {
+        let goals = milestone.childGoals?.count ?? 0
+        let tasks = milestone.tasks ?? []
+        let doneTasks = tasks.filter(\.isCompleted).count
+        var parts: [String] = []
+        if goals > 0 { parts.append("\(goals) short-term goal\(goals == 1 ? "" : "s")") }
+        if !tasks.isEmpty { parts.append("\(doneTasks) of \(tasks.count) task\(tasks.count == 1 ? "" : "s")") }
+        return parts.isEmpty ? "Nothing added yet" : parts.joined(separator: " · ")
+    }
     let graph: GoalGraph
     let dateContext: DateContext
 
@@ -235,11 +246,7 @@ struct MilestoneRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(milestone.title)
                 HStack(spacing: 8) {
-                    if let progress, progress.totalItems > 0 {
-                        Text("\(progress.doneItems) of \(progress.totalItems) done")
-                    } else {
-                        Text("Nothing added yet")
-                    }
+                    Text(MilestoneRow.contents(of: milestone))
                     if let dueDate = milestone.dueDate {
                         Text("Due \(dueDate.formatted(date: .abbreviated, time: .omitted))")
                     }

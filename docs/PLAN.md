@@ -1,6 +1,6 @@
 # Ultimate Utility — Plan
 
-Status (2026-12-21):
+Status (2026-12-22):
 - **Phase 0, built and verified in CI:**
   - Logic package tested on Linux and macOS.
   - App and widget build.
@@ -12,11 +12,22 @@ Status (2026-12-21):
   Option A (compact, light and dark) vs Option B (balanced):
   https://claude.ai/artifact/EXM2dTQ14meroxfdiLNqE4. It's private to the
   owner.
-- **Phase 1, started:** task logic in TrackerCore:
-  - `TaskSnapshot`
-  - due status (overdue / due today / upcoming)
-  - Today summary metrics
-  - priority queue ordering · Last updated: 2026-12-21
+- **Phase 1, built (plain styling):** Tasks tab:
+  - grouped list (overdue / today / upcoming / no date / completed)
+  - editor (priority, due date and time, category, subtasks, goal link)
+  - categories
+  - UI tests
+- **Phase 2, built (plain styling):** Goals tab:
+  - all 7 goal types, long-term and short-term
+  - milestones (auto or manual completion, weights)
+  - short-term goals under a goal or milestone
+  - linked tasks
+  - amount/value log and manual time log
+  - progress and pace
+  - UI test that a task rolls up to its long-term goal
+  - Milestone-based goals give partial credit for work inside auto-completing
+    milestones; milestones marked by hand count only once marked.
+- **Next:** Phase 3 (timer), then Phase 4 (habits).
 
 A personal iPhone app that will hold **several utilities** over time (§1.2). The
 first and only one planned now is the **Task & Goal Tracker**. Most of this

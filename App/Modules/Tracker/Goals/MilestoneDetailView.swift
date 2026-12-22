@@ -36,7 +36,7 @@ struct MilestoneDetailView: View {
                                 .tint(progress.isComplete ? .green : .blue)
                             Text(progress.isComplete
                                  ? "Complete"
-                                 : "\(progress.doneItems) of \(progress.totalItems) items done")
+                                 : "\(Int((progress.fraction * 100).rounded(.down)))% · \(MilestoneRow.contents(of: milestone))")
                                 .font(.caption)
                                 .foregroundStyle(progress.isComplete ? .green : .secondary)
                         }

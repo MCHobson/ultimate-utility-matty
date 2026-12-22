@@ -75,12 +75,12 @@ struct TaskRow: View {
                 }
                 if let linkTitle {
                     Label(linkTitle, systemImage: "target")
-                        .labelStyle(.titleAndIcon)
+                        .labelStyle(CompactLabelStyle())
                         .lineLimit(1)
                 }
                 if !subtasks.isEmpty {
                     Label("\(subtasks.filter(\.isDone).count)/\(subtasks.count)", systemImage: "checklist")
-                        .labelStyle(.titleAndIcon)
+                        .labelStyle(CompactLabelStyle())
                 }
             }
             .font(.caption)
@@ -111,6 +111,16 @@ extension DueLabel.Tone {
         case .overdue: .red
         case .dueSoon: .orange
         case .normal: .secondary
+        }
+    }
+}
+
+/// Icon and text with a tight gap, for small metadata.
+struct CompactLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 3) {
+            configuration.icon
+            configuration.title
         }
     }
 }

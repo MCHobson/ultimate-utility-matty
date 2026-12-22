@@ -84,18 +84,26 @@ public enum ProgressEngine {
             return .ratio(hours, of: goal.targetValue ?? 0)
 
         case .milestoneBased:
+            // Weighted by milestone. Milestones that complete automatically give
+            // partial credit for the work inside them; ones the user marks by
+            // hand count only once marked.
             let milestones = graph.milestones(of: goal.id)
             let totalWeight = milestones.reduce(0) { $0 + max($1.weight, 0) }
-            var doneWeight = 0.0
-            for milestone in milestones where isComplete(milestone, in: graph, context: context, visiting: &visiting) {
-                doneWeight += max(milestone.weight, 0)
+            var earnedWeight = 0.0
+            var completeCount = 0
+            for milestone in milestones {
+                let result = milestoneProgress(milestone, in: graph, context: context, visiting: &visiting)
+                if result.isComplete { completeCount += 1 }
+                let credit = result.isComplete ? 1 : (milestone.autoComplete ? min(result.fraction, 1) : 0)
+                earnedWeight += max(milestone.weight, 0) * credit
             }
-            let result = GoalProgress.ratio(doneWeight, of: totalWeight)
+            let allDone = !milestones.isEmpty && completeCount == milestones.count
+            let fraction = totalWeight > 0 ? earnedWeight / totalWeight : 0
             return GoalProgress(
-                fraction: result.fraction,
-                current: Double(milestones.filter { isComplete($0, in: graph, context: context, visiting: &visiting) }.count),
+                fraction: allDone ? 1 : min(fraction, 0.999),
+                current: Double(completeCount),
                 target: Double(milestones.count),
-                isComplete: result.isComplete
+                isComplete: allDone
             )
 
         case .habitBased:
@@ -177,15 +185,6 @@ public enum ProgressEngine {
         let fraction = parts.isEmpty ? 0 : parts.reduce(0, +) / Double(parts.count)
         let complete = milestone.completedAt != nil || (milestone.autoComplete && !parts.isEmpty && done == parts.count)
         return MilestoneProgress(fraction: complete ? 1 : fraction, doneItems: done, totalItems: parts.count, isComplete: complete)
-    }
-
-    private static func isComplete(
-        _ milestone: MilestoneSnapshot,
-        in graph: GoalGraph,
-        context: DateContext,
-        visiting: inout Set<UUID>
-    ) -> Bool {
-        milestoneProgress(milestone, in: graph, context: context, visiting: &visiting).isComplete
     }
 
     // MARK: Pace
