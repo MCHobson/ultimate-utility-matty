@@ -7,7 +7,7 @@ import SwiftData
 /// (PLAN.md §3): every property has a default or is optional, no unique
 /// constraints, every relationship is optional.
 enum TrackerSchemaV1: VersionedSchema {
-    static let versionIdentifier = Schema.Version(1, 0, 0)
+    static var versionIdentifier: Schema.Version { Schema.Version(1, 0, 0) }
 
     static var models: [any PersistentModel.Type] {
         [TaskItem.self, Subtask.self, TaskCategory.self]

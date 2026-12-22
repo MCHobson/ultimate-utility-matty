@@ -5,7 +5,7 @@ import SwiftData
 /// Builds the app's single database, shared by every module (PLAN.md §1.2).
 enum AppStore {
     /// Every module's model types. Add a new module's types here.
-    static let schema = Schema(versionedSchema: TrackerSchemaV1.self)
+    static var schema: Schema { Schema(versionedSchema: TrackerSchemaV1.self) }
 
     @MainActor
     static func makeContainer(launch: LaunchOptions) -> ModelContainer {
