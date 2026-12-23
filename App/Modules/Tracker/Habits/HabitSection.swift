@@ -20,15 +20,11 @@ struct HabitSection: View {
                 }
                 .accessibilityIdentifier("habit.pause")
             }
-            ForEach(task.sortedCompletions.prefix(10)) { completion in
-                LabeledContent {
-                    Text(completion.completedAt.formatted(date: .abbreviated, time: .shortened))
-                } label: {
-                    Text("Done for \(completion.occurrenceDate.formatted(date: .abbreviated, time: .omitted))")
-                }
+            ForEach(task.sortedCompletions.prefix(5)) { completion in
+                CompletionRow(completion: completion)
             }
             .onDelete { offsets in
-                let shown = Array(task.sortedCompletions.prefix(10))
+                let shown = Array(task.sortedCompletions.prefix(5))
                 // Undoing the latest returns the task to that occurrence.
                 for index in offsets {
                     if index == 0 { task.undo(shown[index]) } else { task.modelContext?.delete(shown[index]) }
@@ -123,5 +119,26 @@ struct HabitHistoryStrip: View {
         let done = records.filter { $0.outcome == .done }.count
         let missed = records.filter { $0.outcome == .missed }.count
         return "Last \(records.count): \(done) done, \(missed) missed"
+    }
+}
+
+/// "Dec 18    ✓ 8:00 PM", or "✓ Dec 19, 8:00 PM" when done on a later day.
+struct CompletionRow: View {
+    let completion: TaskCompletion
+
+    var body: some View {
+        let sameDay = Calendar.current.isDate(completion.completedAt, inSameDayAs: completion.occurrenceDate)
+        HStack {
+            Text(completion.occurrenceDate.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
+            Spacer()
+            Label(sameDay
+                  ? completion.completedAt.formatted(date: .omitted, time: .shortened)
+                  : completion.completedAt.formatted(.dateTime.month(.abbreviated).day().hour().minute()),
+                  systemImage: "checkmark")
+                .labelStyle(CompactLabelStyle())
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
     }
 }
