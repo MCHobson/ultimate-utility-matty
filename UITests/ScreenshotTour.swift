@@ -24,6 +24,9 @@ final class ScreenshotTour: XCTestCase {
                 if screen == "goals" {
                     captureGoalScreens(app, appearance: appearance)
                 }
+                if screen == "habits" {
+                    captureHabitScreens(app, appearance: appearance)
+                }
                 app.terminate()
             }
         }
@@ -75,6 +78,19 @@ final class ScreenshotTour: XCTestCase {
         app.buttons["Study for 100 hours"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Study for 100 hours"].waitForExistence(timeout: 5))
         capture(app, "durationgoal-\(appearance)")
+    }
+
+    @MainActor
+    private func captureHabitScreens(_ app: XCUIApplication, appearance: String) {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Read 20 pages'")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Edit task"].waitForExistence(timeout: 5))
+        let repeatPicker = app.buttons["repeat.frequency"]
+        for _ in 0..<4 where !repeatPicker.isHittable { app.swipeUp() }
+        capture(app, "taskrepeat-\(appearance)")
+        let status = app.descendants(matching: .any)["habit.status"]
+        for _ in 0..<4 where !(status.exists && status.isHittable) { app.swipeUp() }
+        capture(app, "taskhabit-\(appearance)")
+        app.navigationBars["Edit task"].buttons["Cancel"].tap()
     }
 
     @MainActor

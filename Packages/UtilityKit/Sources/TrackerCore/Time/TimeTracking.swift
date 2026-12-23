@@ -8,8 +8,8 @@ public enum TimeTarget: Hashable, Sendable {
 
 /// Rules for the start/stop timer. A running timer is a time entry with no end.
 public enum TimerRules {
-    /// A timer left running this long is probably forgotten.
-    public static let forgottenAfter: TimeInterval = 8 * 3600
+    /// A timer left running this long is probably forgotten (PLAN.md: 3 hours).
+    public static let forgottenAfter: TimeInterval = 3 * 3600
 
     /// The running timer, if any. With bad data (several running, e.g. from
     /// two devices syncing), the most recently started one wins.

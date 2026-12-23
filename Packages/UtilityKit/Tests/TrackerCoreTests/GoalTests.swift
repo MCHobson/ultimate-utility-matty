@@ -233,3 +233,44 @@ private func progress(_ goal: GoalSnapshot, _ graph: GoalGraph) -> GoalProgress 
         #expect(ProgressEngine.pace(of: open, progress: GoalProgress(fraction: 0, current: 0, target: 1, isComplete: false), context: context) == .onTrack)
     }
 }
+
+@Suite struct RecurringGoalTests {
+    // A daily task since Dec 14, done every day except Dec 18. Now = Dec 21 noon.
+    var readDaily: TaskSnapshot {
+        let anchor = date(14, 0)
+        let done = [14, 15, 16, 17, 19, 20].map { CompletionSnapshot(occurrenceDate: date($0, 0), completedAt: date($0, 21)) }
+        return TaskSnapshot(title: "Read 20 pages", dueDate: date(21, 0),
+                            recurrence: RecurrenceInfo(rule: RecurrenceRule(frequency: .daily), anchor: anchor, completions: done))
+    }
+
+    @Test func habitBasedUsesEveryOccurrence() {
+        let goal = GoalSnapshot(title: "Read every day", horizon: .shortTerm, measurement: .habitBased, targetValue: 80, startDate: date(14))
+        var task = readDaily
+        task.goalID = goal.id
+        let result = progress(goal, GoalGraph(goals: [goal], tasks: [task]))
+        // 7 settled occurrences (14th–20th), 6 kept; today's is still open.
+        #expect(abs(result.current - 600.0 / 7) < 0.01)
+        #expect(result.fraction == 1, "85.7% beats the 80% target")
+    }
+
+    @Test func frequencyCountsEachCompletion() {
+        let goal = GoalSnapshot(title: "Read 5 times a week", horizon: .shortTerm, measurement: .frequency, targetValue: 5, startDate: date(1))
+        var task = readDaily
+        task.goalID = goal.id
+        // Week of Sun Dec 20: completions on the 20th only.
+        #expect(progress(goal, GoalGraph(goals: [goal], tasks: [task])).current == 1)
+    }
+
+    @Test func taskBasedCountsRepeatsButMilestonesIgnoreThem() {
+        let goal = GoalSnapshot(title: "Read 30 sessions", horizon: .longTerm, measurement: .taskBased, targetValue: 30, startDate: date(1))
+        let milestone = MilestoneSnapshot(goalID: goal.id, title: "First week")
+        var task = readDaily
+        task.goalID = goal.id
+        var onMilestone = readDaily
+        onMilestone.id = UUID()
+        onMilestone.milestoneID = milestone.id
+        let graph = GoalGraph(goals: [goal], milestones: [milestone], tasks: [task, onMilestone])
+        #expect(progress(goal, graph).current == 12)
+        #expect(ProgressEngine.progress(of: milestone, in: graph, context: context).totalItems == 0)
+    }
+}

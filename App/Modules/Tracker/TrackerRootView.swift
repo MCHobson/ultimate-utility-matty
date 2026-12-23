@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 enum TrackerTab: String, CaseIterable, Identifiable {
@@ -34,6 +35,8 @@ enum TrackerTab: String, CaseIterable, Identifiable {
 
 struct TrackerRootView: View {
     @State private var selection: TrackerTab
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
 
     init(initialTab: TrackerTab) {
         _selection = State(initialValue: initialTab)
@@ -54,6 +57,11 @@ struct TrackerRootView: View {
                 .accessibilityIdentifier("tab.\(tab.rawValue)")
             }
         }
+        // Repeating tasks move past missed occurrences on launch and on return.
+        .task { RecurrenceSync.catchUp(in: modelContext) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { RecurrenceSync.catchUp(in: modelContext) }
+        }
     }
 
     @ViewBuilder
@@ -66,6 +74,8 @@ struct TrackerRootView: View {
             TasksView()
         case .goals:
             GoalsView()
+        case .habits:
+            HabitsView()
         default:
             ContentUnavailableView(
                 "Coming in \(tab.phase)",

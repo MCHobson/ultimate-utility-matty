@@ -7,16 +7,21 @@ struct TaskRow: View {
     let onToggle: () -> Void
     let onOpen: () -> Void
 
+    /// Repeating tasks show as checked for the rest of the day they're done.
+    private var isChecked: Bool {
+        task.isCompleted || (task.isRecurring && task.completionToday(now: dateContext.now) != nil)
+    }
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Button(action: onToggle) {
-                Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
+                Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(task.isCompleted ? Color.green : Color.secondary)
+                    .foregroundStyle(isChecked ? Color.green : Color.secondary)
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel(task.isCompleted ? "Mark \(task.title) not done" : "Complete \(task.title)")
+            .accessibilityLabel(isChecked ? "Mark \(task.title) not done" : "Complete \(task.title)")
 
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -57,6 +62,16 @@ struct TaskRow: View {
         if let category = task.category { parts.append(category.name) }
         let subtasks = task.subtasks ?? []
         if !subtasks.isEmpty { parts.append("\(subtasks.filter(\.isDone).count) of \(subtasks.count) subtasks") }
+        if task.isRecurring && task.completionToday(now: dateContext.now) != nil { parts.append("Done today") }
+        if let rule = task.recurrenceRule { parts.append(rule.summary(calendar: dateContext.calendar, anchor: task.recurrenceAnchor)) }
+        if let habit = task.habitStatus(thresholds: HabitSettings.thresholds, now: dateContext.now) {
+            if habit.hasBadge {
+                parts.append("Habit, \(habit.streak) in a row")
+            } else if habit.streak > 0 {
+                parts.append("Habit in progress \(habit.towardBadge) of \(habit.thresholds.badgeStreak)")
+            }
+            if habit.isPaused { parts.append("Paused") }
+        }
         if TimerActions.runningEntry(for: task) != nil {
             parts.append("Timer running")
         } else if loggedSeconds > 0 {
@@ -73,13 +88,37 @@ struct TaskRow: View {
         let linkTitle = task.milestone?.title ?? task.goal?.title
         let timerRunning = TimerActions.runningEntry(for: task) != nil
         let logged = loggedSeconds
-        if label != nil || task.category != nil || !subtasks.isEmpty || linkTitle != nil || timerRunning || logged > 0 {
+        let habit = task.habitStatus(thresholds: HabitSettings.thresholds, now: dateContext.now)
+        let doneToday = task.isRecurring && task.completionToday(now: dateContext.now) != nil
+        if label != nil || task.category != nil || !subtasks.isEmpty || linkTitle != nil || timerRunning || logged > 0 || task.isRecurring {
             HStack(spacing: 10) {
+                if doneToday {
+                    Text("Done today")
+                        .foregroundStyle(.green)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
                 if let label {
                     Text(label.text)
                         .foregroundStyle(label.tone.color)
                         .lineLimit(1)
                         .fixedSize()
+                }
+                if task.isRecurring {
+                    if let habit, habit.hasBadge {
+                        Label("\(habit.streak)", systemImage: "medal.fill")
+                            .labelStyle(CompactLabelStyle())
+                            .foregroundStyle(.purple)
+                    } else if let habit, habit.streak > 0 {
+                        Label("\(habit.towardBadge)/\(habit.thresholds.badgeStreak)", systemImage: "repeat")
+                            .labelStyle(CompactLabelStyle())
+                    } else {
+                        Image(systemName: "repeat")
+                    }
+                    if habit?.isPaused == true {
+                        Image(systemName: "pause.circle")
+                            .foregroundStyle(.orange)
+                    }
                 }
                 if let category = task.category {
                     HStack(spacing: 4) {

@@ -178,7 +178,7 @@ struct GoalEditorView: View {
         case .frequency: return example + " Counts linked tasks completed this week or month."
         case .duration: return example + " Adds up time logged on the goal and its tasks."
         case .milestoneBased: return example + " Progress comes from its milestones; add them after saving."
-        case .habitBased: return example + " How often linked tasks are done on time."
+        case .habitBased: return example + " How consistently linked tasks are kept: a repeating task counts each time it comes up, kept if done before the next one is due."
         }
     }
 

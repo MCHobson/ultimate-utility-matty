@@ -10,7 +10,8 @@ enum TrackerSchemaV1: VersionedSchema {
     static var versionIdentifier: Schema.Version { Schema.Version(1, 0, 0) }
 
     static var models: [any PersistentModel.Type] {
-        [TaskItem.self, Subtask.self, TaskCategory.self, Goal.self, Milestone.self, ProgressEntry.self, TimeEntry.self]
+        [TaskItem.self, Subtask.self, TaskCategory.self, Goal.self, Milestone.self, ProgressEntry.self, TimeEntry.self,
+         TaskCompletion.self, PausePeriod.self]
     }
 
     @Model
@@ -32,6 +33,23 @@ enum TrackerSchemaV1: VersionedSchema {
         var milestone: Milestone?
         @Relationship(deleteRule: .cascade, inverse: \TimeEntry.task)
         var timeEntries: [TimeEntry]? = []
+
+        // Repeating (PLAN.md §3). `recurrenceFrequencyRaw == nil` means one-off.
+        /// `RecurrenceRule.Frequency.rawValue`
+        var recurrenceFrequencyRaw: String?
+        var recurrenceInterval: Int = 1
+        /// Weekly: comma-separated `Calendar` weekdays, e.g. "2,4,6".
+        var recurrenceWeekdaysRaw: String = ""
+        var recurrenceDayOfMonth: Int?
+        /// `RecurrenceRule.Mode.rawValue`
+        var recurrenceModeRaw: String = "fixed"
+        var recurrenceEnd: Date?
+        /// The first due date; a fixed schedule counts from here.
+        var recurrenceAnchor: Date?
+        @Relationship(deleteRule: .cascade, inverse: \TaskCompletion.task)
+        var completions: [TaskCompletion]? = []
+        @Relationship(deleteRule: .cascade, inverse: \PausePeriod.task)
+        var pauses: [PausePeriod]? = []
 
         init(title: String, createdAt: Date = Date()) {
             self.title = title
@@ -168,6 +186,37 @@ extension TrackerSchemaV1 {
     }
 }
 
+extension TrackerSchemaV1 {
+    /// One completion of a repeating task.
+    @Model
+    final class TaskCompletion {
+        var id: UUID = UUID()
+        /// The due date of the occurrence it satisfies.
+        var occurrenceDate: Date = Date()
+        var completedAt: Date = Date()
+        var task: TaskItem?
+
+        init(occurrenceDate: Date, completedAt: Date) {
+            self.occurrenceDate = occurrenceDate
+            self.completedAt = completedAt
+        }
+    }
+
+    /// A pause of a repeating task (vacation, sickness). No end while paused.
+    @Model
+    final class PausePeriod {
+        var id: UUID = UUID()
+        var start: Date = Date()
+        var end: Date?
+        var task: TaskItem?
+
+        init(start: Date, end: Date? = nil) {
+            self.start = start
+            self.end = end
+        }
+    }
+}
+
 enum TrackerMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] { [TrackerSchemaV1.self] }
     static var stages: [MigrationStage] { [] }
@@ -180,3 +229,5 @@ typealias Goal = TrackerSchemaV1.Goal
 typealias Milestone = TrackerSchemaV1.Milestone
 typealias ProgressEntry = TrackerSchemaV1.ProgressEntry
 typealias TimeEntry = TrackerSchemaV1.TimeEntry
+typealias TaskCompletion = TrackerSchemaV1.TaskCompletion
+typealias PausePeriod = TrackerSchemaV1.PausePeriod

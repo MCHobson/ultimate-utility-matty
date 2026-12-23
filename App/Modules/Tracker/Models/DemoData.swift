@@ -119,7 +119,6 @@ enum DemoData {
         reviewTime.task = practiceA
         _ = task("Practice test B", .medium, due: day(10), category: study, milestone: practice)
         _ = task("Book the exam", due: day(30), category: study, milestone: exam)
-        _ = task("Set aside $10 from paycheck", .medium, due: day(0), category: money, goal: savings)
         let module4 = task("Watch module 4", .medium, due: day(0, hour: 17), timed: true, category: study, goal: modules)
         // A timer started 25 minutes ago, plus earlier sessions on the same task.
         let running = TimeEntry(start: now.addingTimeInterval(-25 * 60), end: nil)
@@ -128,7 +127,6 @@ enum DemoData {
         let earlier = TimeEntry(start: day(-1, hour: 20), end: day(-1, hour: 20).addingTimeInterval(50 * 60))
         context.insert(earlier)
         earlier.task = module4
-        _ = task("Read 20 pages", .low, due: day(0), category: health)
         _ = task("Renew car registration", .low, due: day(4), category: admin)
         _ = task("Book dentist appointment", due: day(9), category: health)
         _ = task("Plan next quarter's budget", .medium, category: money)
@@ -136,5 +134,54 @@ enum DemoData {
         _ = task("Pay phone bill", .high, due: day(0), category: money, done: now.addingTimeInterval(-3_600))
         _ = task("Morning run", category: health, done: now.addingTimeInterval(-20_000), goal: exercise)
         _ = task("Gym: legs", category: health, done: day(-1, hour: 7), goal: exercise)
+
+        // Repeating tasks, one for each habit state (PLAN.md §3.1).
+        /// `done(n)`: was the nth past occurrence (0 = first) completed?
+        func repeating(
+            _ title: String,
+            _ rule: RecurrenceRule,
+            anchorDay: Int,
+            priority: Priority = .none,
+            category: TaskCategory? = nil,
+            goal: Goal? = nil,
+            pausedFromDay: Int? = nil,
+            done: (Int) -> Bool
+        ) {
+            let item = task(title, priority, due: day(anchorDay), category: category, goal: goal)
+            item.recurrenceRule = rule
+            item.recurrenceAnchor = day(anchorDay)
+            let past = rule.occurrences(anchor: day(anchorDay), through: day(-1), calendar: calendar)
+            for (index, occurrence) in past.enumerated() where done(index) {
+                let completion = TaskCompletion(occurrenceDate: occurrence, completedAt: occurrence.addingTimeInterval(20 * 3600))
+                context.insert(completion)
+                completion.task = item
+            }
+            if let pausedFromDay {
+                let pause = PausePeriod(start: day(pausedFromDay))
+                context.insert(pause)
+                pause.task = item
+            }
+            if let info = item.recurrenceInfo {
+                item.dueDate = RecurrenceEngine.currentOccurrence(info, hasDueTime: false, context: DateContext(calendar: calendar, now: now))
+            }
+        }
+
+        let reading = goal("Read every day", .shortTerm, .habitBased, target: 80, startDay: -13)
+        // Habit with a grace pass: missed once early on, then 8 in a row.
+        repeating("Read 20 pages", RecurrenceRule(frequency: .daily), anchorDay: -13, priority: .low,
+                  category: health, goal: reading) { $0 != 4 }
+        // Habit: every paycheck so far (5 in a row), today's still to do.
+        repeating("Set aside $10 from paycheck", RecurrenceRule(frequency: .weekly, interval: 2), anchorDay: -70,
+                  priority: .medium, category: money, goal: savings) { _ in true }
+        // Almost there: Mon/Wed/Fri, the last 3 done.
+        let gymRule = RecurrenceRule(frequency: .weekly, weekdays: [2, 4, 6])
+        let gymPast = gymRule.occurrences(anchor: day(-12), through: day(-1), calendar: calendar).count
+        repeating("Gym", gymRule, anchorDay: -12, category: health, goal: exercise) { $0 >= gymPast - 3 }
+        // Paused while away, badge frozen.
+        repeating("Spanish practice", RecurrenceRule(frequency: .daily), anchorDay: -12, category: study,
+                  pausedFromDay: -4) { $0 < 8 }
+        // Repeats after completion: never missed, so no badge.
+        repeating("Water plants", RecurrenceRule(frequency: .daily, interval: 3, mode: .afterCompletion), anchorDay: 1,
+                  category: admin) { _ in false }
     }
 }

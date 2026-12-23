@@ -16,6 +16,8 @@ public struct TaskSnapshot: Identifiable, Hashable, Sendable {
     /// *or* a milestone, never both (PLAN.md §2).
     public var goalID: UUID?
     public var milestoneID: UUID?
+    /// Set for repeating tasks: the rule, its completion log and pauses.
+    public var recurrence: RecurrenceInfo?
 
     public init(
         id: UUID = UUID(),
@@ -27,7 +29,8 @@ public struct TaskSnapshot: Identifiable, Hashable, Sendable {
         createdAt: Date = Date(),
         categoryID: UUID? = nil,
         goalID: UUID? = nil,
-        milestoneID: UUID? = nil
+        milestoneID: UUID? = nil,
+        recurrence: RecurrenceInfo? = nil
     ) {
         self.id = id
         self.title = title
@@ -39,9 +42,18 @@ public struct TaskSnapshot: Identifiable, Hashable, Sendable {
         self.categoryID = categoryID
         self.goalID = goalID
         self.milestoneID = milestoneID
+        self.recurrence = recurrence
     }
 
     public var isCompleted: Bool { completedAt != nil }
+    public var isRecurring: Bool { recurrence != nil }
+
+    /// Times this task was completed: each logged occurrence for a repeating
+    /// task, or its one completion.
+    public var completionDates: [Date] {
+        if let recurrence { return recurrence.completions.map(\.completedAt) + (completedAt.map { [$0] } ?? []) }
+        return completedAt.map { [$0] } ?? []
+    }
 }
 
 /// Whether a goal is ahead of, on, or behind the pace needed to finish on time.

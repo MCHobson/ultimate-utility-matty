@@ -40,8 +40,8 @@ private let context: DateContext = {
 
     @Test func forgottenTimer() {
         let entry = TimeEntrySnapshot(taskID: task, start: at(21, 1), end: nil)
-        #expect(!TimerRules.looksForgotten(entry, now: at(21, 8, 59)))
-        #expect(TimerRules.looksForgotten(entry, now: at(21, 9)))
+        #expect(!TimerRules.looksForgotten(entry, now: at(21, 3, 59)))
+        #expect(TimerRules.looksForgotten(entry, now: at(21, 4)))
     }
 
     @Test func manualEntryChecks() {

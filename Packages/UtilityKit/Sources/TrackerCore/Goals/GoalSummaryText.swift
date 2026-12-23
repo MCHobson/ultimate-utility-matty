@@ -85,7 +85,7 @@ public enum GoalSummaryText {
         case .milestoneBased:
             return "\(number(current)) of \(number(target)) milestones"
         case .habitBased:
-            return "\(number(current))% on time · target \(number(target))%"
+            return "\(number(current.rounded(.down)))% kept · target \(number(target))%"
         }
     }
 

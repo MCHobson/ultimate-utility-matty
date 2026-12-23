@@ -33,7 +33,7 @@ public enum GoalMeasurement: String, Codable, CaseIterable, Sendable {
 }
 
 /// Thresholds for earning and keeping the Habit badge (PLAN.md §3.1).
-public struct HabitThresholds: Codable, Equatable, Sendable {
+public struct HabitThresholds: Codable, Hashable, Sendable {
     /// Consecutive completions needed to earn the badge.
     public var badgeStreak: Int
     /// Consecutive completions needed to earn a grace pass.

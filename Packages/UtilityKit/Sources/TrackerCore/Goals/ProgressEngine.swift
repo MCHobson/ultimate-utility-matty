@@ -60,9 +60,12 @@ public enum ProgressEngine {
     ) -> GoalProgress {
         switch goal.measurement {
         case .taskBased:
+            // One-off tasks count once; each completion of a repeating task counts.
             let tasks = graph.allTasks(under: goal.id)
-            let done = Double(tasks.filter(\.isCompleted).count)
-            return .ratio(done, of: goal.targetValue ?? Double(tasks.count))
+            let oneOff = tasks.filter { !$0.isRecurring }
+            let repeats = tasks.filter(\.isRecurring).reduce(0) { $0 + $1.completionDates.count }
+            let done = Double(oneOff.filter(\.isCompleted).count + repeats)
+            return .ratio(done, of: goal.targetValue ?? Double(oneOff.count + repeats))
 
         case .numeric:
             let total = graph.entries(of: goal.id).reduce(0) { $0 + $1.value }
@@ -73,10 +76,10 @@ public enum ProgressEngine {
 
         case .frequency:
             let interval = currentPeriod(goal.frequencyPeriod, context: context)
-            let count = graph.allTasks(under: goal.id).filter { task in
-                guard let completedAt = task.completedAt else { return false }
-                return interval.contains(completedAt)
-            }.count
+            let count = graph.allTasks(under: goal.id)
+                .flatMap(\.completionDates)
+                .filter { interval.contains($0) }
+                .count
             return .ratio(Double(count), of: goal.targetValue ?? 1)
 
         case .duration:
@@ -107,18 +110,27 @@ public enum ProgressEngine {
             )
 
         case .habitBased:
-            // On-time completion rate of linked tasks that were due by now.
-            // Phase 4 extends this to every occurrence of recurring tasks.
-            let due = graph.allTasks(under: goal.id).filter { task in
-                guard let dueDate = task.dueDate else { return false }
-                return context.calendar.startOfDay(for: dueDate) <= context.startOfToday
+            // Rule g: how consistently linked tasks are kept. Repeating tasks use
+            // every settled occurrence (done before the next came due); one-off
+            // tasks count once done, or once their due day has passed.
+            var kept = 0, counted = 0
+            for task in graph.allTasks(under: goal.id) {
+                if let recurrence = task.recurrence {
+                    for record in HabitEngine.outcomes(recurrence, hasDueTime: task.hasDueTime, context: context) {
+                        if record.outcome == .done { kept += 1; counted += 1 }
+                        if record.outcome == .missed { counted += 1 }
+                    }
+                } else if let dueDate = task.dueDate {
+                    let dueEnd = context.calendar.date(byAdding: .day, value: 1, to: context.calendar.startOfDay(for: dueDate)) ?? dueDate
+                    if let completedAt = task.completedAt {
+                        counted += 1
+                        if completedAt < dueEnd { kept += 1 }
+                    } else if dueEnd <= context.now {
+                        counted += 1
+                    }
+                }
             }
-            let onTime = due.filter { task in
-                guard let completedAt = task.completedAt, let dueDate = task.dueDate else { return false }
-                let dueEnd = context.calendar.date(byAdding: .day, value: 1, to: context.calendar.startOfDay(for: dueDate)) ?? dueDate
-                return completedAt < dueEnd
-            }
-            let rate = due.isEmpty ? 0 : Double(onTime.count) / Double(due.count)
+            let rate = counted == 0 ? 0 : Double(kept) / Double(counted)
             let target = (goal.targetValue ?? 100) / 100
             let fraction = target > 0 ? min(rate / target, 1) : 0
             return GoalProgress(fraction: fraction, current: rate * 100, target: target * 100, isComplete: false)
@@ -175,7 +187,8 @@ public enum ProgressEngine {
         context: DateContext,
         visiting: inout Set<UUID>
     ) -> MilestoneProgress {
-        let tasks = graph.tasks(ofMilestone: milestone.id)
+        // Repeating tasks never finish, so they don't count toward a milestone.
+        let tasks = graph.tasks(ofMilestone: milestone.id).filter { !$0.isRecurring }
         let goals = graph.childGoals(ofMilestone: milestone.id)
         var parts = tasks.map { $0.isCompleted ? 1.0 : 0.0 }
         for goal in goals {

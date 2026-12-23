@@ -33,7 +33,15 @@ Status (2026-12-22):
   - manual entries (quick 15m/30m/1h/2h), edit and delete entries
   - Time section on tasks and goals; task rows show logged time
   - Not yet: Live Activity / Lock Screen timer (later, Phase 7 polish)
-- **Next:** Phase 4 (habits).
+- **Phase 3/4, built (plain styling):** repeating tasks and habits:
+  - repeat daily / weekly (chosen weekdays) / monthly, every N, on a schedule or
+    after completion, optional end date; completing logs it and rolls forward
+  - missed occurrences are skipped automatically (on launch and on return)
+  - HabitEngine: badge, grace pass, pause, best streak (§3.1 worked example is a test)
+  - Habits tab (Habits / Almost there / Paused), habit thresholds in settings
+  - habit-based goals use every occurrence; frequency goals count each completion
+  - Still open from Phase 3: reminder notifications and "sometime this week" tasks
+- **Next:** reminder notifications, then Phase 5 (insights).
 
 A personal iPhone app that will hold **several utilities** over time (§1.2). The
 first and only one planned now is the **Task & Goal Tracker**. Most of this

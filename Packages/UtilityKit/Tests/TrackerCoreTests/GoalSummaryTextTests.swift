@@ -17,7 +17,7 @@ import Testing
         #expect(text(.frequency, 0, 1, period: .month) == "0 of 1 time this month")
         #expect(text(.duration, 6.5, 100) == "6.5 of 100 hours")
         #expect(text(.milestoneBased, 1, 3) == "1 of 3 milestones")
-        #expect(text(.habitBased, 75, 80) == "75% on time · target 80%")
+        #expect(text(.habitBased, 75, 80) == "75% kept · target 80%")
     }
 
     @Test func percentRoundsDown() {

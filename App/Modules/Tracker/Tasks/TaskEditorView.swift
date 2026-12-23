@@ -73,6 +73,8 @@ struct TaskEditorView: View {
                     }
                 }
 
+                RepeatEditorSection(draft: $draft)
+
                 Section("Category") {
                     Picker("Category", selection: $draft.categoryID) {
                         Text("None").tag(UUID?.none)
@@ -125,6 +127,10 @@ struct TaskEditorView: View {
                         draft.subtasks.append(subtask)
                         focusedSubtask = subtask.id
                     }
+                }
+
+                if case .existing(let task) = target, task.isRecurring || !(task.completions ?? []).isEmpty {
+                    HabitSection(task: task)
                 }
 
                 if case .existing(let task) = target {
@@ -202,6 +208,25 @@ struct TaskDraft {
     var categoryID: UUID?
     var link: TaskLinkChoice = .none
     var subtasks: [SubtaskDraft] = []
+    var repeatFrequency: RecurrenceRule.Frequency?
+    var repeatInterval = 1
+    var repeatWeekdays: Set<Int> = []
+    var repeatDayOfMonth: Int?
+    var repeatMode: RecurrenceRule.Mode = .fixed
+    var repeatHasEnd = false
+    var repeatEnd = Calendar.current.date(byAdding: .month, value: 3, to: Calendar.current.startOfDay(for: Date())) ?? Date()
+
+    var repeatRule: RecurrenceRule? {
+        guard let repeatFrequency else { return nil }
+        return RecurrenceRule(
+            frequency: repeatFrequency,
+            interval: repeatInterval,
+            weekdays: repeatFrequency == .weekly ? repeatWeekdays : [],
+            dayOfMonth: repeatFrequency == .monthly ? repeatDayOfMonth : nil,
+            mode: repeatMode,
+            endDate: repeatHasEnd ? repeatEnd : nil
+        )
+    }
 
     var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -221,6 +246,15 @@ struct TaskDraft {
             link = .goal(goal.id)
         }
         subtasks = task.sortedSubtasks.map { SubtaskDraft(title: $0.title, isDone: $0.isDone) }
+        if let rule = task.recurrenceRule {
+            repeatFrequency = rule.frequency
+            repeatInterval = rule.interval
+            repeatWeekdays = rule.weekdays
+            repeatDayOfMonth = rule.dayOfMonth
+            repeatMode = rule.mode
+            repeatHasEnd = rule.endDate != nil
+            repeatEnd = rule.endDate ?? repeatEnd
+        }
     }
 
     func apply(
@@ -241,6 +275,17 @@ struct TaskDraft {
             task.hasDueTime = false
         }
         task.category = categories.first { $0.id == categoryID }
+
+        // Repeat: a new or changed schedule counts from the chosen due date, and
+        // so does one with no completions yet. Once there's a history, the
+        // schedule keeps its start so the streak stays intact.
+        let rule = hasDueDate ? repeatRule : nil
+        if rule != task.recurrenceRule || (rule != nil && task.sortedCompletions.isEmpty) {
+            task.recurrenceRule = rule
+            task.recurrenceAnchor = rule == nil ? nil : task.dueDate
+        }
+        if rule != nil { task.completedAt = nil }
+
         switch link {
         case .none:
             task.goal = nil
