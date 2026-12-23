@@ -19,9 +19,9 @@ concurrency:
 
 jobs:
   ipa:
-    # Intel macOS 15 runners (same Xcode). The Apple-silicon pool was at capacity
-    # for most of 2026-12-22/23 and dropped jobs before they started.
-    runs-on: macos-15-intel
+    # Apple-silicon macOS 15. (Intel runners were tried on 2026-12-23 when this
+    # pool was full: they ran past the 45-minute limit, so they're not a fallback.)
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
