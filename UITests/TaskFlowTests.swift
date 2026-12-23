@@ -35,7 +35,9 @@ final class TaskFlowTests: XCTestCase {
         row.tap()
         XCTAssertTrue(app.navigationBars["Edit task"].waitForExistence(timeout: 5))
         app.buttons["High"].tap()
-        app.buttons["Add subtask"].tap()
+        let addSubtask = app.buttons["Add subtask"]
+        for _ in 0..<4 where !(addSubtask.exists && addSubtask.isHittable) { app.swipeUp() }
+        addSubtask.tap()
         app.typeText("Check the date")
         app.buttons["Save"].tap()
         XCTAssertTrue(row.waitForExistence(timeout: 5))
