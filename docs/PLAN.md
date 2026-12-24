@@ -36,6 +36,8 @@ Status (2026-12-22):
 - **Phase 3/4, built (plain styling):** repeating tasks and habits:
   - repeat daily / weekly (chosen weekdays) / monthly, every N, on a schedule or
     after completion, optional end date; completing logs it and rolls forward
+  - "N times a week / month, any days" (§3.1 h), with "1 of 3 this week"
+    progress; week start day is a setting (Monday by default)
   - missed occurrences are skipped automatically (on launch and on return)
   - HabitEngine: badge, grace pass, pause, best streak (§3.1 worked example is a test)
   - Habits tab (Habits / Almost there / Paused), habit thresholds in settings
@@ -295,6 +297,7 @@ being completed consistently, and loses it when it stops.
 | e | **Thresholds:** 5 and 8 apply to every task for now, stored as settings so they can be adjusted later |
 | f | **Pause:** a task can be paused (vacation, sickness). Occurrences while paused are neither misses nor completions, and the streak, badge and pass are frozen |
 | g | **Habit-based goals** ("Read every day") are goals linked to recurring tasks and measured by on-time completion rate. A daily task becomes a habit on day 5 |
+| h | **"N times a week / month, any days"** (decided 2026-12-24): each week (or month) is one round, done once it has N completions. A round that ends short is a miss. Rules 1–3 and c–f apply to rounds: 5 good weeks in a row earns the badge. Extra completions don't carry over. Weeks start on Monday by default (setting in Habit settings) |
 
 The badge measures **consistency**, and goals measure **results**. A missed $10
 deposit can cost the badge while the savings goal still shows $90 / $100.
@@ -333,7 +336,7 @@ there" (eligible tasks with progress toward 5/5).
 | PausePeriod | task, start, end (optional) |
 | ProgressEntry | goal, date, value, note (numeric and target-value goals) |
 | TimeEntry | task *or* goal, start, end (empty = timer running), source (timer / manual), note |
-| RecurrenceRule (embedded) | frequency, interval, weekdays, dayOfMonth, end, mode (fixed / afterCompletion) |
+| RecurrenceRule (embedded) | frequency, interval, weekdays, dayOfMonth, end, mode (fixed / afterCompletion / timesPerPeriod), timesPerPeriod |
 
 There are no Habit, streak or badge fields. HabitEngine derives them from
 TaskCompletion + PausePeriod + RecurrenceRule. Thresholds (5 / 8) are app settings.

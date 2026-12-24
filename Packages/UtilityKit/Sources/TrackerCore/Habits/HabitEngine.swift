@@ -52,6 +52,7 @@ public enum HabitEngine {
     /// Returns [] for after-completion tasks, which can't be missed (rule b).
     public static func outcomes(_ info: RecurrenceInfo, hasDueTime: Bool, context: DateContext) -> [OccurrenceRecord] {
         guard info.rule.isHabitEligible else { return [] }
+        if info.rule.mode == .timesPerPeriod { return periodOutcomes(info, context: context) }
         let calendar = context.calendar
         var occurrences: [Date] = []
         info.rule.forEachOccurrence(anchor: info.anchor, calendar: calendar) { occurrence in
@@ -94,6 +95,32 @@ public enum HabitEngine {
             records.append(OccurrenceRecord(date: occurrence, outcome: outcome, forgiven: false))
         }
         return records
+    }
+
+    /// "N times a week": each round is done once it has N completions (even
+    /// mid-round), paused if it fell short and a pause overlapped it, and
+    /// missed if it ended short otherwise.
+    static func periodOutcomes(_ info: RecurrenceInfo, context: DateContext) -> [OccurrenceRecord] {
+        let rule = info.rule
+        let periods = rule.periods(anchor: info.anchor, through: context.now, calendar: context.calendar)
+        return periods.map { period in
+            let completions = info.completions.map(\.completedAt).filter { period.contains($0) }.sorted()
+            let doneAt = completions.count >= rule.timesPerPeriod ? completions[rule.timesPerPeriod - 1] : nil
+            let paused = info.pauses.contains { pause in
+                pause.start < period.end && (pause.end ?? .distantFuture) > period.start
+            }
+            let outcome: OccurrenceOutcome
+            if doneAt != nil {
+                outcome = .done
+            } else if paused {
+                outcome = .paused
+            } else if period.end <= context.now {
+                outcome = .missed
+            } else {
+                outcome = .pending
+            }
+            return OccurrenceRecord(date: period.start, outcome: outcome, forgiven: false)
+        }
     }
 
     public static func status(

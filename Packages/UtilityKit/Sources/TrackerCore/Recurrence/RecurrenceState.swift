@@ -90,6 +90,38 @@ public enum RecurrenceEngine {
         case .afterCompletion:
             guard let last = info.completions.max(by: { $0.completedAt < $1.completedAt }) else { return info.anchor }
             return info.rule.dueAfterCompletion(at: last.completedAt, anchor: info.anchor, calendar: calendar)
+
+        case .timesPerPeriod:
+            // Due by the last day of this round; once the round is done, by the
+            // last day of the next one.
+            guard let progress = periodProgress(info, context: context) else { return nil }
+            let round = progress.isDone
+                ? info.rule.period(containing: progress.period.end, calendar: calendar)
+                : progress.period
+            guard let round else { return nil }
+            if let end = info.rule.endDate, round.start > calendar.startOfDay(for: end) { return nil }
+            let lastDay = calendar.date(byAdding: .day, value: -1, to: round.end) ?? round.start
+            let time = calendar.dateComponents([.hour, .minute], from: info.anchor)
+            return calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0, second: 0, of: lastDay)
         }
     }
+
+    /// `.timesPerPeriod`: completions so far in the round containing now (or the
+    /// first round, if the task starts later).
+    public static func periodProgress(_ info: RecurrenceInfo, context: DateContext) -> PeriodProgress? {
+        guard info.rule.mode == .timesPerPeriod else { return nil }
+        let calendar = context.calendar
+        let date = max(context.now, info.anchor)
+        guard let period = info.rule.period(containing: date, calendar: calendar) else { return nil }
+        let count = info.completions.filter { period.contains($0.completedAt) }.count
+        return PeriodProgress(period: period, done: count, target: info.rule.timesPerPeriod)
+    }
+}
+
+/// "1 of 3 this week".
+public struct PeriodProgress: Hashable, Sendable {
+    public var period: DateInterval
+    public var done: Int
+    public var target: Int
+    public var isDone: Bool { done >= target }
 }

@@ -180,6 +180,28 @@ enum DemoData {
         // Paused while away, badge frozen.
         repeating("Spanish practice", RecurrenceRule(frequency: .daily), anchorDay: -12, category: study,
                   pausedFromDay: -4) { $0 < 8 }
+        // Almost there, any days: 3 runs in each of the last 3 weeks, 1 so far this week.
+        let weekCalendar = DateContext.trackerCalendar
+        let runRule = RecurrenceRule(frequency: .weekly, mode: .timesPerPeriod, timesPerPeriod: 3)
+        if let thisWeek = runRule.period(containing: now, calendar: weekCalendar),
+           let firstWeek = weekCalendar.date(byAdding: .day, value: -21, to: thisWeek.start) {
+            let run = task("Run", due: thisWeek.start, category: health, goal: exercise)
+            run.recurrenceRule = runRule
+            run.recurrenceAnchor = firstWeek
+            let weeks = runRule.periods(anchor: firstWeek, through: now, calendar: weekCalendar)
+            for (index, week) in weeks.enumerated() {
+                let dayOffsets = index < 3 ? [[0, 2, 4], [4, 5, 6], [1, 4, 5]][index] : [0]
+                for offset in dayOffsets {
+                    guard let when = weekCalendar.date(byAdding: .hour, value: offset * 24 + 7, to: week.start), when < now else { continue }
+                    let completion = TaskCompletion(occurrenceDate: when, completedAt: when)
+                    context.insert(completion)
+                    completion.task = run
+                }
+            }
+            if let info = run.recurrenceInfo {
+                run.dueDate = RecurrenceEngine.currentOccurrence(info, hasDueTime: false, context: DateContext(calendar: weekCalendar, now: now))
+            }
+        }
         // Repeats after completion: never missed, so no badge.
         repeating("Water plants", RecurrenceRule(frequency: .daily, interval: 3, mode: .afterCompletion), anchorDay: 1,
                   category: admin) { _ in false }

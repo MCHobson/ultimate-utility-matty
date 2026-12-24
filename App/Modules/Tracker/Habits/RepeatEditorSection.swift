@@ -17,27 +17,45 @@ struct RepeatEditorSection: View {
             .onChange(of: draft.repeatFrequency) { _, frequency in
                 // A repeating task needs a first due date.
                 if frequency != nil && !draft.hasDueDate { draft.hasDueDate = true }
+                // "Times a day" isn't offered.
+                if frequency == .daily && draft.repeatMode == .timesPerPeriod { draft.repeatMode = .fixed }
             }
 
             if let frequency = draft.repeatFrequency {
+                Picker("How", selection: $draft.repeatMode.animation()) {
+                    Text(frequency == .weekly ? "On set days" : "On a schedule").tag(RecurrenceRule.Mode.fixed)
+                    if frequency != .daily {
+                        Text(frequency == .weekly ? "Times a week, any days" : "Times a month, any days")
+                            .tag(RecurrenceRule.Mode.timesPerPeriod)
+                    }
+                    Text("After I complete it").tag(RecurrenceRule.Mode.afterCompletion)
+                }
+                .accessibilityIdentifier("repeat.mode")
+            }
+
+            if let frequency = draft.repeatFrequency, draft.repeatMode == .timesPerPeriod {
+                Stepper(value: $draft.repeatTimes, in: 1...(frequency == .weekly ? 7 : 31)) {
+                    LabeledContent(frequency == .weekly ? "Times a week" : "Times a month", value: "\(draft.repeatTimes)")
+                }
+                .accessibilityIdentifier("repeat.times")
+            } else if let frequency = draft.repeatFrequency {
                 Stepper(value: $draft.repeatInterval, in: 1...30) {
                     LabeledContent("Every", value: everyText(frequency))
                 }
-                if frequency == .weekly {
-                    WeekdayPicker(selection: $draft.repeatWeekdays, fallback: Calendar.current.component(.weekday, from: draft.dueDate))
+                if frequency == .weekly && draft.repeatMode == .fixed {
+                    WeekdayPicker(selection: $draft.repeatWeekdays, fallback: DateContext.trackerCalendar.component(.weekday, from: draft.dueDate))
                 }
-                if frequency == .monthly {
+                if frequency == .monthly && draft.repeatMode == .fixed {
                     Stepper(value: Binding(
-                        get: { draft.repeatDayOfMonth ?? Calendar.current.component(.day, from: draft.dueDate) },
+                        get: { draft.repeatDayOfMonth ?? DateContext.trackerCalendar.component(.day, from: draft.dueDate) },
                         set: { draft.repeatDayOfMonth = $0 }
                     ), in: 1...31) {
-                        LabeledContent("On day", value: "\(draft.repeatDayOfMonth ?? Calendar.current.component(.day, from: draft.dueDate))")
+                        LabeledContent("On day", value: "\(draft.repeatDayOfMonth ?? DateContext.trackerCalendar.component(.day, from: draft.dueDate))")
                     }
                 }
-                Picker("Next one", selection: $draft.repeatMode) {
-                    Text("On a schedule").tag(RecurrenceRule.Mode.fixed)
-                    Text("After I complete it").tag(RecurrenceRule.Mode.afterCompletion)
-                }
+            }
+
+            if draft.repeatFrequency != nil {
                 Toggle("End date", isOn: $draft.repeatHasEnd.animation())
                 if draft.repeatHasEnd {
                     DatePicker("Ends", selection: $draft.repeatEnd, in: draft.dueDate..., displayedComponents: .date)
@@ -62,8 +80,12 @@ struct RepeatEditorSection: View {
     }
 
     private func footer(_ rule: RecurrenceRule) -> String {
-        let summary = rule.summary(calendar: .current, anchor: draft.dueDate)
+        let summary = rule.summary(calendar: DateContext.trackerCalendar, anchor: draft.dueDate)
         let thresholds = HabitSettings.thresholds
+        if rule.mode == .timesPerPeriod {
+            let round = rule.frequency == .weekly ? "week" : "month"
+            return "\(summary), on any days. Each \(round) with \(rule.timesPerPeriod) counts as one in a row: \(thresholds.badgeStreak) good \(round)s in a row earns a Habit badge."
+        }
         if rule.isHabitEligible {
             return "\(summary). Complete it \(thresholds.badgeStreak) times in a row to earn a Habit badge."
         }
@@ -78,7 +100,7 @@ struct WeekdayPicker: View {
     let fallback: Int
 
     var body: some View {
-        let calendar = Calendar.current
+        let calendar = DateContext.trackerCalendar
         let order = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
         HStack(spacing: 4) {
             ForEach(order, id: \.self) { weekday in

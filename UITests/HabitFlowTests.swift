@@ -14,7 +14,7 @@ final class HabitFlowTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(header(app, "Habits · 2").waitForExistence(timeout: 10))
-        XCTAssertTrue(header(app, "Almost there · 1").exists)
+        XCTAssertTrue(header(app, "Almost there · 2").exists, "Gym and Run (3 times a week)")
         XCTAssertTrue(header(app, "Paused · 1").exists)
         XCTAssertFalse(row(app, "Water plants").exists, "after-completion tasks can't earn a badge")
 
@@ -55,6 +55,39 @@ final class HabitFlowTests: XCTestCase {
 
         undo.tap()
         XCTAssertTrue(app.buttons["Complete Stretch"].waitForExistence(timeout: 10))
+    }
+
+    /// "3 times a week, any days": each check-off counts toward this week.
+    @MainActor
+    func testTimesAWeekTask() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-screen", "tasks", "-inMemory"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["No tasks yet"].waitForExistence(timeout: 10))
+        app.buttons["Add task"].tap()
+        let title = app.textFields["task.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        title.tap()
+        title.typeText("Swim")
+        let repeatPicker = app.buttons["repeat.frequency"]
+        for _ in 0..<4 where !repeatPicker.isHittable { app.swipeUp() }
+        repeatPicker.tap()
+        app.buttons["Weekly"].firstMatch.tap()
+        let mode = app.buttons["repeat.mode"]
+        for _ in 0..<4 where !mode.isHittable { app.swipeUp() }
+        mode.tap()
+        app.buttons["Times a week, any days"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Times a week"].waitForExistence(timeout: 10))
+        app.navigationBars["New task"].buttons["Save"].tap()
+
+        let complete = app.buttons["Complete Swim"]
+        XCTAssertTrue(complete.waitForExistence(timeout: 10))
+        let swimRow = app.buttons["Swim"].firstMatch
+        XCTAssertTrue((swimRow.value as? String ?? "").contains("0 of 3 this week"), "value: \(swimRow.value ?? "")")
+        complete.tap()
+        XCTAssertTrue(app.buttons["Mark Swim not done"].waitForExistence(timeout: 10))
+        XCTAssertTrue((swimRow.value as? String ?? "").contains("1 of 3 this week"), "value: \(swimRow.value ?? "")")
     }
 
     @MainActor

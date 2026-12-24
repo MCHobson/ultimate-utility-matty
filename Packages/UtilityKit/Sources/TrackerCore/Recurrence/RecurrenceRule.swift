@@ -12,6 +12,9 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
         case fixed
         /// "3 days after done": the next due date counts from the completion.
         case afterCompletion
+        /// "3 times a week, any days": each week (or month) is one round, done
+        /// once it has `timesPerPeriod` completions.
+        case timesPerPeriod
     }
 
     public var frequency: Frequency
@@ -24,6 +27,8 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
     /// (31 → Feb 28). nil means the anchor's day.
     public var dayOfMonth: Int?
     public var mode: Mode
+    /// `.timesPerPeriod` only: completions needed in each week / month.
+    public var timesPerPeriod: Int
     /// No occurrences after this day.
     public var endDate: Date?
 
@@ -33,6 +38,7 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
         weekdays: Set<Int> = [],
         dayOfMonth: Int? = nil,
         mode: Mode = .fixed,
+        timesPerPeriod: Int = 1,
         endDate: Date? = nil
     ) {
         self.frequency = frequency
@@ -40,11 +46,40 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
         self.weekdays = weekdays.filter { (1...7).contains($0) }
         self.dayOfMonth = dayOfMonth.map { min(max($0, 1), 31) }
         self.mode = mode
+        self.timesPerPeriod = max(1, timesPerPeriod)
         self.endDate = endDate
     }
 
-    /// Only fixed-schedule tasks can be missed, so only they can earn a habit badge.
-    public var isHabitEligible: Bool { mode == .fixed }
+    /// Tasks with a schedule or a quota can be missed, so they can earn a habit
+    /// badge. "After done" tasks can't (rule b).
+    public var isHabitEligible: Bool { mode != .afterCompletion }
+
+    /// `.timesPerPeriod`: the round each completion counts toward.
+    public var periodComponent: Calendar.Component {
+        switch frequency {
+        case .daily: .day
+        case .weekly: .weekOfYear
+        case .monthly: .month
+        }
+    }
+
+    /// The week / month containing `date`, using the calendar's first weekday.
+    public func period(containing date: Date, calendar: Calendar) -> DateInterval? {
+        calendar.dateInterval(of: periodComponent, for: date)
+    }
+
+    /// Rounds from the anchor's period through the one containing `through`.
+    public func periods(anchor: Date, through: Date, calendar: Calendar, limit: Int = 5_000) -> [DateInterval] {
+        guard var current = period(containing: anchor, calendar: calendar) else { return [] }
+        var result: [DateInterval] = []
+        while current.start <= through, result.count < limit {
+            if let endDate, current.start > calendar.startOfDay(for: endDate) { break }
+            result.append(current)
+            guard let next = period(containing: current.end, calendar: calendar), next.start > current.start else { break }
+            current = next
+        }
+        return result
+    }
 }
 
 extension RecurrenceRule {
@@ -163,6 +198,10 @@ extension RecurrenceRule {
         let plural = interval == 1 ? unit : "\(interval) \(unit)s"
         if mode == .afterCompletion {
             return "\(interval == 1 ? "1 \(unit)" : plural) after done"
+        }
+        if mode == .timesPerPeriod {
+            let times = timesPerPeriod == 1 ? "Once" : timesPerPeriod == 2 ? "Twice" : "\(timesPerPeriod) times"
+            return frequency == .daily ? "\(times) a day" : "\(times) a \(unit)"
         }
         var text = interval == 1 ? (frequency == .daily ? "Every day" : "Every \(unit)") : "Every \(plural)"
         switch frequency {

@@ -64,6 +64,7 @@ struct TaskRow: View {
         if !subtasks.isEmpty { parts.append("\(subtasks.filter(\.isDone).count) of \(subtasks.count) subtasks") }
         if task.isRecurring && task.completionToday(now: dateContext.now) != nil { parts.append("Done today") }
         if let rule = task.recurrenceRule { parts.append(rule.summary(calendar: dateContext.calendar, anchor: task.recurrenceAnchor)) }
+        if let progress = task.periodProgress(now: dateContext.now) { parts.append(progress.text) }
         if let habit = task.habitStatus(thresholds: HabitSettings.thresholds, now: dateContext.now) {
             if habit.hasBadge {
                 parts.append("Habit, \(habit.streak) in a row")

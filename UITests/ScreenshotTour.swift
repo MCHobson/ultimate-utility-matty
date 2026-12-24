@@ -91,6 +91,15 @@ final class ScreenshotTour: XCTestCase {
         for _ in 0..<4 where !(status.exists && status.isHittable) { app.swipeUp() }
         capture(app, "taskhabit-\(appearance)")
         app.navigationBars["Edit task"].buttons["Cancel"].tap()
+
+        let run = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Run'")).firstMatch
+        for _ in 0..<4 where !(run.exists && run.isHittable) { app.swipeUp() }
+        run.tap()
+        XCTAssertTrue(app.navigationBars["Edit task"].waitForExistence(timeout: 5))
+        let times = app.descendants(matching: .any)["repeat.times"]
+        for _ in 0..<4 where !(times.exists && times.isHittable) { app.swipeUp() }
+        capture(app, "taskweekly-\(appearance)")
+        app.navigationBars["Edit task"].buttons["Cancel"].tap()
     }
 
     @MainActor

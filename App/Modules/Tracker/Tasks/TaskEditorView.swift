@@ -213,6 +213,7 @@ struct TaskDraft {
     var repeatWeekdays: Set<Int> = []
     var repeatDayOfMonth: Int?
     var repeatMode: RecurrenceRule.Mode = .fixed
+    var repeatTimes = 3
     var repeatHasEnd = false
     var repeatEnd = Calendar.current.date(byAdding: .month, value: 3, to: Calendar.current.startOfDay(for: Date())) ?? Date()
 
@@ -224,6 +225,7 @@ struct TaskDraft {
             weekdays: repeatFrequency == .weekly ? repeatWeekdays : [],
             dayOfMonth: repeatFrequency == .monthly ? repeatDayOfMonth : nil,
             mode: repeatMode,
+            timesPerPeriod: repeatTimes,
             endDate: repeatHasEnd ? repeatEnd : nil
         )
     }
@@ -252,6 +254,7 @@ struct TaskDraft {
             repeatWeekdays = rule.weekdays
             repeatDayOfMonth = rule.dayOfMonth
             repeatMode = rule.mode
+            repeatTimes = rule.mode == .timesPerPeriod ? rule.timesPerPeriod : 3
             repeatHasEnd = rule.endDate != nil
             repeatEnd = rule.endDate ?? repeatEnd
         }

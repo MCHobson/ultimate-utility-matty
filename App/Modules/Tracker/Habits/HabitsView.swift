@@ -124,7 +124,10 @@ struct HabitRow: View {
                 HabitHistoryStrip(history: status.history)
                 HStack(spacing: 10) {
                     if let rule = task.recurrenceRule {
-                        Text(rule.summary(calendar: .current, anchor: task.recurrenceAnchor))
+                        Text(rule.summary(calendar: DateContext.trackerCalendar, anchor: task.recurrenceAnchor))
+                    }
+                    if let progress = task.periodProgress() {
+                        Text(progress.text)
                     }
                     if status.bestStreak > status.streak {
                         Text("Best \(status.bestStreak)")
@@ -147,7 +150,9 @@ struct HabitRow: View {
 struct HabitSettingsView: View {
     @Binding var badgeStreak: Int
     @Binding var passInterval: Int
+    @AppStorage(DateContext.firstWeekdayKey) private var firstWeekday = 2
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
 
     var body: some View {
         NavigationStack {
@@ -163,6 +168,16 @@ struct HabitSettingsView: View {
                     Text("Changes apply to every habit straight away, because badges are worked out from your history.")
                 }
                 Section {
+                    Picker("Week starts on", selection: $firstWeekday) {
+                        ForEach(1...7, id: \.self) { day in
+                            Text(Calendar.current.weekdaySymbols[day - 1]).tag(day)
+                        }
+                    }
+                    .onChange(of: firstWeekday) { RecurrenceSync.catchUp(in: modelContext) }
+                } footer: {
+                    Text("Used for \"times a week\" tasks and this week's totals.")
+                }
+                Section {
                     Button("Reset to 5 and 8") {
                         badgeStreak = HabitThresholds.default.badgeStreak
                         passInterval = HabitThresholds.default.gracePassInterval
@@ -175,6 +190,6 @@ struct HabitSettingsView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
     }
 }

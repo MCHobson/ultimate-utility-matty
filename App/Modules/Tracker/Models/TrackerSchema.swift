@@ -43,6 +43,8 @@ enum TrackerSchemaV1: VersionedSchema {
         var recurrenceDayOfMonth: Int?
         /// `RecurrenceRule.Mode.rawValue`
         var recurrenceModeRaw: String = "fixed"
+        /// "times per week/month" mode: completions needed in each round.
+        var recurrenceTimesPerPeriod: Int = 1
         var recurrenceEnd: Date?
         /// The first due date; a fixed schedule counts from here.
         var recurrenceAnchor: Date?

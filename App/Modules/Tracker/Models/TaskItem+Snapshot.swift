@@ -58,6 +58,7 @@ extension TaskItem {
             return RecurrenceRule(frequency: frequency, interval: recurrenceInterval, weekdays: weekdays,
                                   dayOfMonth: recurrenceDayOfMonth,
                                   mode: RecurrenceRule.Mode(rawValue: recurrenceModeRaw) ?? .fixed,
+                                  timesPerPeriod: recurrenceTimesPerPeriod,
                                   endDate: recurrenceEnd)
         }
         set {
@@ -66,6 +67,7 @@ extension TaskItem {
             recurrenceWeekdaysRaw = (newValue?.weekdays.sorted() ?? []).map(String.init).joined(separator: ",")
             recurrenceDayOfMonth = newValue?.dayOfMonth
             recurrenceModeRaw = newValue?.mode.rawValue ?? RecurrenceRule.Mode.fixed.rawValue
+            recurrenceTimesPerPeriod = newValue?.timesPerPeriod ?? 1
             recurrenceEnd = newValue?.endDate
         }
     }
@@ -88,17 +90,17 @@ extension TaskItem {
         (pauses ?? []).first { $0.end == nil }
     }
 
-    func completionToday(now: Date = Date(), calendar: Calendar = .current) -> TaskCompletion? {
+    func completionToday(now: Date = Date(), calendar: Calendar = DateContext.trackerCalendar) -> TaskCompletion? {
         sortedCompletions.first { calendar.isDate($0.completedAt, inSameDayAs: now) }
     }
 
     func habitStatus(thresholds: HabitThresholds, now: Date = Date()) -> HabitStatus? {
         guard let info = recurrenceInfo, completedAt == nil else { return nil }
-        return HabitEngine.status(info, hasDueTime: hasDueTime, thresholds: thresholds, context: DateContext(calendar: .current, now: now))
+        return HabitEngine.status(info, hasDueTime: hasDueTime, thresholds: thresholds, context: DateContext(calendar: DateContext.trackerCalendar, now: now))
     }
 
     /// Logs the occurrence the task stands for and rolls the due date forward.
-    func completeOccurrence(now: Date = Date(), calendar: Calendar = .current) {
+    func completeOccurrence(now: Date = Date(), calendar: Calendar = DateContext.trackerCalendar) {
         guard let rule = recurrenceRule, let context = modelContext else { return }
         let anchor = recurrenceAnchor ?? dueDate ?? now
         let occurrence = dueDate ?? anchor
@@ -109,6 +111,8 @@ extension TaskItem {
         let next: Date? = switch rule.mode {
         case .fixed: rule.nextOccurrence(after: occurrence, anchor: anchor, calendar: calendar)
         case .afterCompletion: rule.dueAfterCompletion(at: now, anchor: anchor, calendar: calendar)
+        case .timesPerPeriod: quotaDue(adding: CompletionSnapshot(occurrenceDate: occurrence, completedAt: now),
+                                       removing: nil, now: now, calendar: calendar)
         }
         if let next {
             dueDate = next
@@ -119,9 +123,28 @@ extension TaskItem {
 
     /// Takes a completion back; the task returns to that occurrence.
     func undo(_ completion: TaskCompletion) {
-        dueDate = completion.occurrenceDate
+        if recurrenceRule?.mode == .timesPerPeriod {
+            dueDate = quotaDue(adding: nil, removing: completion.id, now: Date(), calendar: DateContext.trackerCalendar) ?? dueDate
+        } else {
+            dueDate = completion.occurrenceDate
+        }
         completedAt = nil
         modelContext?.delete(completion)
+    }
+
+    /// "N times a week": the due date (end of this round, or of the next once
+    /// this one is done), worked out with a completion added or taken away.
+    private func quotaDue(adding: CompletionSnapshot?, removing: UUID?, now: Date, calendar: Calendar) -> Date? {
+        guard var info = recurrenceInfo else { return nil }
+        info.completions.removeAll { $0.id == removing || $0.id == adding?.id }
+        if let adding { info.completions.append(adding) }
+        return RecurrenceEngine.currentOccurrence(info, hasDueTime: hasDueTime, context: DateContext(calendar: calendar, now: now))
+    }
+
+    /// "1 of 3 this week", for times-per-period tasks.
+    func periodProgress(now: Date = Date()) -> PeriodProgress? {
+        guard let info = recurrenceInfo else { return nil }
+        return RecurrenceEngine.periodProgress(info, context: DateContext(calendar: DateContext.trackerCalendar, now: now))
     }
 
     func togglePause(now: Date = Date()) {
@@ -143,9 +166,9 @@ enum RecurrenceSync {
     static func catchUp(in context: ModelContext, now: Date = Date()) {
         let descriptor = FetchDescriptor<TaskItem>(predicate: #Predicate { $0.recurrenceFrequencyRaw != nil && $0.completedAt == nil })
         guard let tasks = try? context.fetch(descriptor) else { return }
-        let dateContext = DateContext(calendar: .current, now: now)
+        let dateContext = DateContext(calendar: DateContext.trackerCalendar, now: now)
         for task in tasks {
-            guard let info = task.recurrenceInfo, info.rule.mode == .fixed else { continue }
+            guard let info = task.recurrenceInfo, info.rule.mode != .afterCompletion else { continue }
             if let current = RecurrenceEngine.currentOccurrence(info, hasDueTime: task.hasDueTime, context: dateContext) {
                 if task.dueDate != current { task.dueDate = current }
             } else {
