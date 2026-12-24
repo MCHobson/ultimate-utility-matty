@@ -76,8 +76,7 @@ final class HabitFlowTests: XCTestCase {
         app.buttons["Weekly"].firstMatch.tap()
         let mode = app.buttons["repeat.mode"]
         XCTAssertTrue(mode.waitForExistence(timeout: 10))
-        for _ in 0..<4 where !mode.isHittable { app.swipeUp() }
-        mode.tap()
+        mode.tap() // just below Repeat; XCUITest scrolls it into view
         let anyDays = app.buttons["Any days"].firstMatch
         XCTAssertTrue(anyDays.waitForExistence(timeout: 10))
         anyDays.tap()
