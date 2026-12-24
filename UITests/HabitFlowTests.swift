@@ -75,9 +75,12 @@ final class HabitFlowTests: XCTestCase {
         repeatPicker.tap()
         app.buttons["Weekly"].firstMatch.tap()
         let mode = app.buttons["repeat.mode"]
+        XCTAssertTrue(mode.waitForExistence(timeout: 10))
         for _ in 0..<4 where !mode.isHittable { app.swipeUp() }
         mode.tap()
-        app.buttons["Times a week, any days"].firstMatch.tap()
+        let anyDays = app.buttons["Any days"].firstMatch
+        XCTAssertTrue(anyDays.waitForExistence(timeout: 10))
+        anyDays.tap()
         XCTAssertTrue(app.staticTexts["Times a week"].waitForExistence(timeout: 10))
         app.navigationBars["New task"].buttons["Save"].tap()
 

@@ -25,10 +25,9 @@ struct RepeatEditorSection: View {
                 Picker("How", selection: $draft.repeatMode.animation()) {
                     Text(frequency == .weekly ? "On set days" : "On a schedule").tag(RecurrenceRule.Mode.fixed)
                     if frequency != .daily {
-                        Text(frequency == .weekly ? "Times a week, any days" : "Times a month, any days")
-                            .tag(RecurrenceRule.Mode.timesPerPeriod)
+                        Text("Any days").tag(RecurrenceRule.Mode.timesPerPeriod)
                     }
-                    Text("After I complete it").tag(RecurrenceRule.Mode.afterCompletion)
+                    Text("After done").tag(RecurrenceRule.Mode.afterCompletion)
                 }
                 .accessibilityIdentifier("repeat.mode")
             }
