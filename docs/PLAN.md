@@ -29,7 +29,7 @@ Status (2026-12-22):
     milestones; milestones marked by hand count only once marked.
 - **Phase 3, built (plain styling):** time tracking:
   - start/stop timer on tasks and goals; one runs at a time; survives closing the app
-  - running-timer bar above the tab bar, flagged after 8 hours with a Fix button
+  - running-timer bar above the tab bar, flagged after 3 hours with a Fix button
   - manual entries (quick 15m/30m/1h/2h), edit and delete entries
   - Time section on tasks and goals; task rows show logged time
   - Not yet: Live Activity / Lock Screen timer (later, Phase 7 polish)
@@ -42,8 +42,21 @@ Status (2026-12-22):
   - HabitEngine: badge, grace pass, pause, best streak (§3.1 worked example is a test)
   - Habits tab (Habits / Almost there / Paused), habit thresholds in settings
   - habit-based goals use every occurrence; frequency goals count each completion
-  - Still open from Phase 3: reminder notifications and "sometime this week" tasks
-- **Next:** reminder notifications, then Phase 5 (insights).
+  - Still open from Phase 3: "sometime this week" tasks
+- **Phase 3, built (plain styling):** reminder notifications:
+  - "Remind me" on tasks with a due date: at the time / 10 or 30 min / 1 hour /
+    1 day before; all-day tasks on the day or the day before at a set time (9:00)
+  - repeating tasks remind for their next 8 occurrences (skipping paused ones)
+  - a running timer sends a "still running?" reminder at 3 hours (can be turned off)
+  - NotificationPlanner (TrackerCore) decides what to schedule, at most 60
+    pending; re-planned on open, on leaving, and after every save
+  - buttons on a reminder: Complete, Remind me in 1 hour, Stop timer
+- **Phase 5, built (plain styling):** Insights tab:
+  - last 7 or 30 days against the stretch before: completed, on-time %, focus
+    time, habit consistency, overdue now, with changes (+3, −12 pts)
+  - completed and focus time per day charts, where the time went (top 5)
+  - goal pace (ahead / on track / behind, behind goals listed), habit badges and passes
+- **Next:** "sometime this week" tasks, then Phase 6 (Today screen and design).
 
 A personal iPhone app that will hold **several utilities** over time (§1.2). The
 first and only one planned now is the **Task & Goal Tracker**. Most of this

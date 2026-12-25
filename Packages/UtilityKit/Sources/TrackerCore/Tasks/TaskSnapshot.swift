@@ -18,6 +18,9 @@ public struct TaskSnapshot: Identifiable, Hashable, Sendable {
     public var milestoneID: UUID?
     /// Set for repeating tasks: the rule, its completion log and pauses.
     public var recurrence: RecurrenceInfo?
+    /// Minutes before the due moment to remind (0 = at the time). For a task
+    /// without a due time the due moment is the default reminder time that day.
+    public var reminderOffsetMinutes: Int?
 
     public init(
         id: UUID = UUID(),
@@ -30,7 +33,8 @@ public struct TaskSnapshot: Identifiable, Hashable, Sendable {
         categoryID: UUID? = nil,
         goalID: UUID? = nil,
         milestoneID: UUID? = nil,
-        recurrence: RecurrenceInfo? = nil
+        recurrence: RecurrenceInfo? = nil,
+        reminderOffsetMinutes: Int? = nil
     ) {
         self.id = id
         self.title = title
@@ -43,6 +47,7 @@ public struct TaskSnapshot: Identifiable, Hashable, Sendable {
         self.goalID = goalID
         self.milestoneID = milestoneID
         self.recurrence = recurrence
+        self.reminderOffsetMinutes = reminderOffsetMinutes
     }
 
     public var isCompleted: Bool { completedAt != nil }

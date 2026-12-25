@@ -12,6 +12,7 @@ struct TasksView: View {
     @State private var editorTarget: TaskEditorTarget?
     @State private var categoryFilter: UUID?
     @State private var showCompleted = true
+    @State private var showingReminderSettings = false
 
     var body: some View {
         let dateContext = DateContext.current
@@ -67,6 +68,9 @@ struct TasksView: View {
             ToolbarItem(placement: .topBarLeading) {
                 filterMenu
             }
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Reminder settings", systemImage: "bell.badge") { showingReminderSettings = true }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button("Add task", systemImage: "plus") {
                     editorTarget = .new(link: .none)
@@ -75,6 +79,9 @@ struct TasksView: View {
         }
         .sheet(item: $editorTarget) { target in
             TaskEditorView(target: target)
+        }
+        .sheet(isPresented: $showingReminderSettings) {
+            ReminderSettingsView()
         }
     }
 

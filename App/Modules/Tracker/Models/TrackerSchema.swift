@@ -23,6 +23,8 @@ enum TrackerSchemaV1: VersionedSchema {
         var priorityRaw: Int = 0
         var dueDate: Date?
         var hasDueTime: Bool = false
+        /// Minutes before the due moment to send a reminder; nil = none.
+        var reminderOffsetMinutes: Int?
         var completedAt: Date?
         var createdAt: Date = Date()
         var category: TaskCategory?

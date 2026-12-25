@@ -120,6 +120,7 @@ enum DemoData {
         _ = task("Practice test B", .medium, due: day(10), category: study, milestone: practice)
         _ = task("Book the exam", due: day(30), category: study, milestone: exam)
         let module4 = task("Watch module 4", .medium, due: day(0, hour: 17), timed: true, category: study, goal: modules)
+        module4.reminderOffsetMinutes = 30
         // A timer started 25 minutes ago, plus earlier sessions on the same task.
         let running = TimeEntry(start: now.addingTimeInterval(-25 * 60), end: nil)
         context.insert(running)

@@ -58,9 +58,18 @@ struct TrackerRootView: View {
             }
         }
         // Repeating tasks move past missed occurrences on launch and on return.
-        .task { RecurrenceSync.catchUp(in: modelContext) }
+        .task {
+            RecurrenceSync.catchUp(in: modelContext)
+            NotificationService.shared.refresh()
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { RecurrenceSync.catchUp(in: modelContext) }
+            // Re-plan reminders on return and on the way out (PLAN.md §3: a
+            // rolling window, refilled on app open and on data changes).
+            if phase != .inactive { NotificationService.shared.refresh() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+            NotificationService.shared.refresh()
         }
     }
 
@@ -76,12 +85,8 @@ struct TrackerRootView: View {
             GoalsView()
         case .habits:
             HabitsView()
-        default:
-            ContentUnavailableView(
-                "Coming in \(tab.phase)",
-                systemImage: tab.systemImage,
-                description: Text("This screen is a placeholder.")
-            )
+        case .insights:
+            InsightsView()
         }
     }
 }

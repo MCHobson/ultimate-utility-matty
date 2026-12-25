@@ -70,6 +70,7 @@ struct TaskEditorView: View {
                         if draft.hasDueTime {
                             DatePicker("Time", selection: $draft.dueDate, displayedComponents: .hourAndMinute)
                         }
+                        ReminderPicker(minutes: $draft.reminderOffsetMinutes, hasDueTime: draft.hasDueTime)
                     }
                 }
 
@@ -175,6 +176,8 @@ struct TaskEditorView: View {
             task = existing
         }
         draft.apply(to: task, categories: categories, goals: goals, milestones: milestones, context: modelContext)
+        try? modelContext.save()
+        NotificationService.shared.refresh()
         dismiss()
     }
 
@@ -205,6 +208,7 @@ struct TaskDraft {
     var hasDueDate = false
     var dueDate = Calendar.current.startOfDay(for: Date())
     var hasDueTime = false
+    var reminderOffsetMinutes: Int?
     var categoryID: UUID?
     var link: TaskLinkChoice = .none
     var subtasks: [SubtaskDraft] = []
@@ -241,6 +245,7 @@ struct TaskDraft {
         hasDueDate = task.dueDate != nil
         dueDate = task.dueDate ?? Calendar.current.startOfDay(for: Date())
         hasDueTime = task.hasDueTime
+        reminderOffsetMinutes = task.reminderOffsetMinutes
         categoryID = task.category?.id
         if let milestone = task.milestone {
             link = .milestone(milestone.id)
@@ -273,9 +278,14 @@ struct TaskDraft {
         if hasDueDate {
             task.dueDate = hasDueTime ? dueDate : Calendar.current.startOfDay(for: dueDate)
             task.hasDueTime = hasDueTime
+            let choices = hasDueTime ? ReminderChoice.timed : ReminderChoice.allDay
+            task.reminderOffsetMinutes = reminderOffsetMinutes.map { minutes in
+                choices.contains(minutes) ? minutes : (minutes >= 1_440 ? 1_440 : 0)
+            }
         } else {
             task.dueDate = nil
             task.hasDueTime = false
+            task.reminderOffsetMinutes = nil
         }
         task.category = categories.first { $0.id == categoryID }
 

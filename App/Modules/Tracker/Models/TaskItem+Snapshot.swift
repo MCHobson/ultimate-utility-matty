@@ -27,7 +27,8 @@ extension TaskItem {
             categoryID: category?.id,
             goalID: goal?.id,
             milestoneID: milestone?.id,
-            recurrence: recurrenceInfo
+            recurrence: recurrenceInfo,
+            reminderOffsetMinutes: reminderOffsetMinutes
         )
     }
 

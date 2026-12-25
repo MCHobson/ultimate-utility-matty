@@ -27,6 +27,12 @@ final class ScreenshotTour: XCTestCase {
                 if screen == "habits" {
                     captureHabitScreens(app, appearance: appearance)
                 }
+                if screen == "insights" {
+                    app.swipeUp()
+                    capture(app, "insights2-\(appearance)")
+                    app.swipeUp()
+                    capture(app, "insights3-\(appearance)")
+                }
                 app.terminate()
             }
         }
