@@ -19,7 +19,9 @@ final class RealLaunchTests: XCTestCase {
         // Leaving and returning re-plans reminders too.
         XCUIDevice.shared.press(.home)
         sleep(2)
+        XCTAssertNotEqual(app.state, .notRunning, "the app closed on the way out")
         app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15), "the app didn't come back")
         sleep(3)
         XCTAssertEqual(app.state, .runningForeground, "the app closed after returning")
     }
