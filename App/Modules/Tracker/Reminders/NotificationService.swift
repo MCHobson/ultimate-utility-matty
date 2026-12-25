@@ -44,9 +44,8 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     /// Asks once, the first time a reminder is set.
     func requestPermission() {
         guard isEnabled else { return }
-        Task {
-            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
-            refresh()
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in
+            Task { @MainActor in NotificationService.shared.refresh() }
         }
     }
 
