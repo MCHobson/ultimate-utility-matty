@@ -51,7 +51,20 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func authorizationStatus() async -> UNAuthorizationStatus {
-        await center.notificationSettings().authorizationStatus
+        await withCheckedContinuation { continuation in
+            UNUserNotificationCenter.current().getNotificationSettings { settings in
+                continuation.resume(returning: settings.authorizationStatus)
+            }
+        }
+    }
+
+    /// Identifiers only: the requests themselves aren't Sendable.
+    private func pendingIdentifiers() async -> [String] {
+        await withCheckedContinuation { continuation in
+            UNUserNotificationCenter.current().getPendingNotificationRequests { requests in
+                continuation.resume(returning: requests.map(\.identifier))
+            }
+        }
     }
 
     /// Re-plans shortly (several saves in a row cause one refresh).
@@ -78,11 +91,11 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
             settings: ReminderSettingsStore.settings,
             context: .current)
 
-        let pending = await center.pendingNotificationRequests()
+        let pending = await pendingIdentifiers()
         // Planned ones are replaced; a snooze goes once its task is done or
         // its reminder is turned off.
         let open = Set(tasks.map { "snooze.\($0.id.uuidString)" })
-        let stale = pending.map(\.identifier).filter {
+        let stale = pending.filter {
             $0.hasPrefix(NotificationPlanner.idPrefix) || ($0.hasPrefix("snooze.") && !open.contains($0))
         }
         center.removePendingNotificationRequests(withIdentifiers: stale)
@@ -103,7 +116,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
             }
             let components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: item.fireDate)
             let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
-            try? await center.add(UNNotificationRequest(identifier: item.id, content: content, trigger: trigger))
+            center.add(UNNotificationRequest(identifier: item.id, content: content, trigger: trigger), withCompletionHandler: nil)
         }
     }
 
@@ -150,8 +163,8 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
             snoozeContent.userInfo = ["taskID": taskID.uuidString]
             snoozeContent.threadIdentifier = taskID.uuidString
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false)
-            try? await center.add(UNNotificationRequest(identifier: "snooze.\(taskID.uuidString)",
-                                                        content: snoozeContent, trigger: trigger))
+            center.add(UNNotificationRequest(identifier: "snooze.\(taskID.uuidString)",
+                                             content: snoozeContent, trigger: trigger), withCompletionHandler: nil)
         case Action.stopTimer:
             guard let entryID else { return }
             for entry in TimerActions.runningEntries(in: context) where entry.id == entryID {
