@@ -36,7 +36,7 @@ final class ReminderInsightsFlowTests: XCTestCase {
         row.tap()
         let saved = app.buttons["task.reminder"]
         XCTAssertTrue(saved.waitForExistence(timeout: 10))
-        XCTAssertTrue((saved.value as? String ?? saved.label).contains("On the day"), "picker: \(saved.label) \(saved.value ?? "")")
+        XCTAssertTrue((saved.label + " " + (saved.value as? String ?? "")).contains("On the day"), "picker: \(saved.label) \(saved.value ?? "")")
     }
 
     @MainActor
