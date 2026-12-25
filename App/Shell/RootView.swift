@@ -4,12 +4,22 @@ import SwiftUI
 struct RootView: View {
     let launch: LaunchOptions
     private let registry = AppModules.registry
+    @State private var storeError = AppStore.openError
 
     var body: some View {
-        if registry.showsHub {
-            HubView(registry: registry, launch: launch)
-        } else {
-            AppModules.rootView(for: registry.primary, launch: launch)
+        Group {
+            if registry.showsHub {
+                HubView(registry: registry, launch: launch)
+            } else {
+                AppModules.rootView(for: registry.primary, launch: launch)
+            }
+        }
+        .alert("Your data couldn't be opened", isPresented: Binding(
+            get: { storeError != nil }, set: { if !$0 { storeError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("The app is using a temporary, empty database for now, and changes won't be kept. Details: \(storeError ?? "")")
         }
     }
 }

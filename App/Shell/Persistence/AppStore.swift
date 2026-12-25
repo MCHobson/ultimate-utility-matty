@@ -7,6 +7,10 @@ enum AppStore {
     /// Every module's model types. Add a new module's types here.
     static var schema: Schema { Schema(versionedSchema: TrackerSchemaV1.self) }
 
+    /// Set when the database on disk couldn't be opened and the app fell back
+    /// to a temporary one, so the user is told instead of the app closing.
+    @MainActor static var openError: String?
+
     @MainActor
     static func makeContainer(launch: LaunchOptions) -> ModelContainer {
         do {
@@ -26,7 +30,12 @@ enum AppStore {
                 configurations: ModelConfiguration(url: storeURL())
             )
         } catch {
-            fatalError("Could not open the database: \(error)")
+            openError = "\(error)"
+            do {
+                return try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+            } catch {
+                fatalError("Could not open even a temporary database: \(error)")
+            }
         }
     }
 

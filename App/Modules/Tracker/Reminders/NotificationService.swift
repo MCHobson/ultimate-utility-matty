@@ -44,26 +44,17 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     /// Asks once, the first time a reminder is set.
     func requestPermission() {
         guard isEnabled else { return }
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in
+        NotificationCenterCalls.requestAuthorization {
             Task { @MainActor in NotificationService.shared.refresh() }
         }
     }
 
     func authorizationStatus() async -> UNAuthorizationStatus {
-        await withCheckedContinuation { continuation in
-            UNUserNotificationCenter.current().getNotificationSettings { settings in
-                continuation.resume(returning: settings.authorizationStatus)
-            }
-        }
+        await NotificationCenterCalls.authorizationStatus()
     }
 
-    /// Identifiers only: the requests themselves aren't Sendable.
     private func pendingIdentifiers() async -> [String] {
-        await withCheckedContinuation { continuation in
-            UNUserNotificationCenter.current().getPendingNotificationRequests { requests in
-                continuation.resume(returning: requests.map(\.identifier))
-            }
-        }
+        await NotificationCenterCalls.pendingIdentifiers()
     }
 
     /// Re-plans shortly (several saves in a row cause one refresh).
@@ -174,5 +165,35 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         }
         try? context.save()
         refresh()
+    }
+}
+
+/// iOS calls these completion handlers on a background thread. A closure
+/// written inside the main-actor service would be treated as main-actor code,
+/// and Swift 6 stops the app when such code runs off the main thread (the
+/// launch crash of 2026-12-25). Written here, outside any actor, the closures
+/// can run on any thread.
+enum NotificationCenterCalls {
+    nonisolated static func requestAuthorization(then done: @escaping @Sendable () -> Void) {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in
+            done()
+        }
+    }
+
+    nonisolated static func authorizationStatus() async -> UNAuthorizationStatus {
+        await withCheckedContinuation { continuation in
+            UNUserNotificationCenter.current().getNotificationSettings { settings in
+                continuation.resume(returning: settings.authorizationStatus)
+            }
+        }
+    }
+
+    /// Identifiers only: the requests themselves aren't Sendable.
+    nonisolated static func pendingIdentifiers() async -> [String] {
+        await withCheckedContinuation { continuation in
+            UNUserNotificationCenter.current().getPendingNotificationRequests { requests in
+                continuation.resume(returning: requests.map(\.identifier))
+            }
+        }
     }
 }
