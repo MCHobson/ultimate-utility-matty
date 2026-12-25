@@ -29,7 +29,7 @@ struct GoalDetailView: View {
 
             List {
                 Section {
-                    overview(progress: progress, pace: pace)
+                    overview(progress: progress, pace: pace, graph: graph, dateContext: dateContext)
                 }
                 if goal.measurement == .numeric || goal.measurement == .targetValue {
                     entriesSection
@@ -71,7 +71,7 @@ struct GoalDetailView: View {
         }
     }
 
-    private func overview(progress: GoalProgress, pace: GoalPace) -> some View {
+    private func overview(progress: GoalProgress, pace: GoalPace, graph: GoalGraph, dateContext: DateContext) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if let path = goal.parentPath {
                 Label(path, systemImage: "arrow.turn.left.up")
@@ -82,6 +82,11 @@ struct GoalDetailView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             GoalProgressSummary(goal: goal, progress: progress, pace: pace)
+            if let line = checkpointLine(graph: graph, dateContext: dateContext) {
+                Label(line, systemImage: "flag.checkered")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             if let dueDate = goal.dueDate {
                 Text("Due \(dueDate.formatted(date: .abbreviated, time: .omitted))")
                     .font(.caption)
@@ -91,6 +96,18 @@ struct GoalDetailView: View {
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("goal.overview")
+    }
+
+    /// "3 of 6 milestones · next: 195 lbs" for goals with value milestones.
+    private func checkpointLine(graph: GoalGraph, dateContext: DateContext) -> String? {
+        let valued = graph.milestones(of: goal.id).filter { $0.checkpointValue != nil }
+        guard !valued.isEmpty else { return nil }
+        let reached = valued.filter { ProgressEngine.progress(of: $0, in: graph, context: dateContext).isComplete }.count
+        var line = "\(reached) of \(valued.count) milestones"
+        if let next = ProgressEngine.nextCheckpoint(of: goal.id, in: graph, context: dateContext)?.checkpointValue {
+            line += " · next: \(GoalSummaryText.formatted(next, unit: goal.unit))"
+        }
+        return line
     }
 
     // MARK: Logs
@@ -223,7 +240,7 @@ struct MilestoneRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(milestone.title)
                 HStack(spacing: 8) {
-                    Text(MilestoneRow.contents(of: milestone))
+                    Text(milestone.checkpointText(in: graph) ?? MilestoneRow.contents(of: milestone))
                     if let dueDate = milestone.dueDate {
                         Text("Due \(dueDate.formatted(date: .abbreviated, time: .omitted))")
                     }

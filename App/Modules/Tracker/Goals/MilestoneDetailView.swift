@@ -36,7 +36,7 @@ struct MilestoneDetailView: View {
                                 .tint(progress.isComplete ? .green : .blue)
                             Text(progress.isComplete
                                  ? "Complete"
-                                 : "\(Int((progress.fraction * 100).rounded(.down)))% · \(MilestoneRow.contents(of: milestone))")
+                                 : "\(Int((progress.fraction * 100).rounded(.down)))% · \(milestone.checkpointText(in: graph) ?? MilestoneRow.contents(of: milestone))")
                                 .font(.caption)
                                 .foregroundStyle(progress.isComplete ? .green : .secondary)
                         }
@@ -55,7 +55,9 @@ struct MilestoneDetailView: View {
                         set: { milestone.completedAt = $0 ? Date() : nil }
                     ))
                 } footer: {
-                    Text(milestone.autoComplete
+                    Text(milestone.checkpointValue != nil
+                         ? "Completes when a logged value reaches it, or mark it complete yourself."
+                         : milestone.autoComplete
                          ? "Completes automatically when everything below is done, or mark it complete yourself."
                          : "Mark it complete yourself when you reach it.")
                 }

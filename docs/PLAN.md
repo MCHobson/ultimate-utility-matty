@@ -56,6 +56,11 @@ Status (2026-12-22):
     time, habit consistency, overdue now, with changes (+3, −12 pts)
   - completed and focus time per day charts, where the time went (top 5)
   - goal pace (ahead / on track / behind, behind goals listed), habit badges and passes
+- **Value milestones** (decided 2026-12-25): on target-value and numeric goals a
+  milestone can have a "completes at" value ("Reach 205 lbs", "$500 saved"). It
+  completes the first time the log reaches it and stays complete. Items keep one
+  parent: supporting habits and short-term goals sit under the goal itself, not
+  under each milestone. The goal shows "2 of 6 milestones · next: 200 lbs".
 - **Next:** "sometime this week" tasks, then Phase 6 (Today screen and design).
 
 A personal iPhone app that will hold **several utilities** over time (§1.2). The

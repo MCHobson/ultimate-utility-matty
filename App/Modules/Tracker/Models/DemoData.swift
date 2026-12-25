@@ -96,14 +96,26 @@ enum DemoData {
             entry.goal = savings
         }
 
-        let weight = goal("Reach 185 lbs", .longTerm, .targetValue, target: 185, start: 200, unit: "lbs", startDay: -90, dueDay: 90)
-        for (offset, value) in [(-60, 197.0), (-30, 194), (-3, 191)] {
+        // The user's example: lose 30 lbs with a milestone every 5 lbs that
+        // completes itself from weigh-ins, plus the habits that drive it.
+        let weight = goal("Lose 30 lbs", .longTerm, .targetValue, target: 185, start: 215, unit: "lbs", startDay: -90, dueDay: 270)
+        for (offset, value) in [(-80, 212.0), (-60, 209), (-40, 206), (-25, 204), (-10, 206), (-3, 203)] {
             let entry = ProgressEntry(value: value, date: day(offset))
             context.insert(entry)
             entry.goal = weight
         }
+        for (index, value) in [210.0, 205, 200, 195, 190, 185].enumerated() {
+            let checkpoint = milestone("Reach \(Int(value)) lbs", of: weight, order: index)
+            checkpoint.checkpointValue = value
+        }
+        let nutrition = goal("Improve nutritional habits", .shortTerm, .taskBased, startDay: -30, dueDay: 60)
+        nutrition.parentGoal = weight
+        nutrition.notes = "Balanced meals, less snacking."
+        _ = task("Plan meals for the week", .medium, due: day(2), category: health, goal: nutrition)
+        _ = task("Clear out the snack cupboard", category: health, done: day(-20), goal: nutrition)
 
         let exercise = goal("Exercise 3 times a week", .shortTerm, .frequency, target: 3, startDay: -30)
+        exercise.parentGoal = weight
         let study100 = goal("Study for 100 hours", .longTerm, .duration, target: 100, startDay: -60, dueDay: 120)
         for offset in stride(from: -50, through: -1, by: 3) {
             let entry = TimeEntry(start: day(offset, hour: 19), end: day(offset, hour: 21))

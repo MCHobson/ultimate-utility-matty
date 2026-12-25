@@ -195,9 +195,69 @@ public enum ProgressEngine {
             parts.append(progress(of: goal.id, in: graph, context: context, visiting: &visiting).fraction)
         }
         let done = parts.filter { $0 >= 1 }.count
+        if let goal = graph.goals[milestone.goalID],
+           let checkpoint = checkpoint(of: milestone, goal: goal, entries: graph.entries(of: goal.id)) {
+            // A value milestone completes when the log reaches it; what's
+            // inside it supports the work but doesn't decide it.
+            let complete = milestone.completedAt != nil || checkpoint.reachedAt != nil
+            return MilestoneProgress(fraction: complete ? 1 : checkpoint.fraction, doneItems: done,
+                                     totalItems: parts.count, isComplete: complete)
+        }
         let fraction = parts.isEmpty ? 0 : parts.reduce(0, +) / Double(parts.count)
         let complete = milestone.completedAt != nil || (milestone.autoComplete && !parts.isEmpty && done == parts.count)
         return MilestoneProgress(fraction: complete ? 1 : fraction, doneItems: done, totalItems: parts.count, isComplete: complete)
+    }
+
+    /// Where a value milestone stands against the goal's log.
+    public struct Checkpoint: Equatable, Sendable {
+        /// The first entry that reached it. It stays reached even if later
+        /// entries move back (a reached weight milestone isn't taken away).
+        public var reachedAt: Date?
+        /// From the goal's start toward this milestone, 0...1.
+        public var fraction: Double
+        /// Still to go from the latest value (0 once there).
+        public var remaining: Double
+    }
+
+    /// nil unless the milestone has a value and its goal is target-value
+    /// (latest reading, either direction) or numeric (running total).
+    public static func checkpoint(of milestone: MilestoneSnapshot, goal: GoalSnapshot,
+                                  entries: [ProgressEntrySnapshot]) -> Checkpoint? {
+        guard let value = milestone.checkpointValue else { return nil }
+        let log = entries.sorted { $0.date < $1.date }
+        switch goal.measurement {
+        case .targetValue:
+            let start = goal.startValue ?? log.first?.value ?? value
+            // Losing when the goal's target (or, without one, this value) is
+            // below the start.
+            let goingDown = (goal.targetValue ?? value) < start
+            let reached = log.first { goingDown ? $0.value <= value : $0.value >= value }
+            let current = log.last?.value ?? start
+            let distance = start - value
+            let fraction = distance == 0 ? 1 : min(max((start - current) / distance, 0), 1)
+            let remaining = max(goingDown ? current - value : value - current, 0)
+            return Checkpoint(reachedAt: reached?.date, fraction: fraction, remaining: remaining)
+
+        case .numeric:
+            var total = 0.0
+            var reachedAt: Date?
+            for entry in log {
+                total += entry.value
+                if reachedAt == nil && total >= value { reachedAt = entry.date }
+            }
+            let fraction = value <= 0 ? 1 : min(max(total / value, 0), 1)
+            return Checkpoint(reachedAt: reachedAt, fraction: fraction, remaining: max(value - total, 0))
+
+        default:
+            return nil
+        }
+    }
+
+    /// The first value milestone (in order) not yet complete: "next: 195 lbs".
+    public static func nextCheckpoint(of goalID: UUID, in graph: GoalGraph, context: DateContext) -> MilestoneSnapshot? {
+        graph.milestones(of: goalID)
+            .filter { $0.checkpointValue != nil }
+            .first { !progress(of: $0, in: graph, context: context).isComplete }
     }
 
     // MARK: Pace

@@ -68,6 +68,9 @@ public struct MilestoneSnapshot: Identifiable, Hashable, Sendable {
     /// Share of a milestone-based goal (default 1 = equal shares).
     public var weight: Double
     public var order: Int
+    /// Target-value and numeric goals: the value that completes this milestone
+    /// ("Reach 205 lbs", "$500 saved"), checked against the goal's log.
+    public var checkpointValue: Double?
 
     public init(
         id: UUID = UUID(),
@@ -77,7 +80,8 @@ public struct MilestoneSnapshot: Identifiable, Hashable, Sendable {
         completedAt: Date? = nil,
         autoComplete: Bool = true,
         weight: Double = 1,
-        order: Int = 0
+        order: Int = 0,
+        checkpointValue: Double? = nil
     ) {
         self.id = id
         self.goalID = goalID
@@ -87,6 +91,7 @@ public struct MilestoneSnapshot: Identifiable, Hashable, Sendable {
         self.autoComplete = autoComplete
         self.weight = weight
         self.order = order
+        self.checkpointValue = checkpointValue
     }
 }
 

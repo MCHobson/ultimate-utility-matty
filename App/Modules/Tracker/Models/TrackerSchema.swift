@@ -146,6 +146,8 @@ extension TrackerSchemaV1 {
         var autoComplete: Bool = true
         var weight: Double = 1
         var order: Int = 0
+        /// Target-value / numeric goals: completes when the log reaches this.
+        var checkpointValue: Double?
         /// Always set in practice: milestones belong to a goal.
         var goal: Goal?
         @Relationship(deleteRule: .nullify, inverse: \Goal.parentMilestone)

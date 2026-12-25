@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import TrackerCore
 
 enum MilestoneEditorTarget: Identifiable {
     case new(goal: Goal)
@@ -25,6 +26,7 @@ struct MilestoneEditorView: View {
     @State private var dueDate: Date
     @State private var autoComplete: Bool
     @State private var weight: Double
+    @State private var checkpointText: String
     @State private var confirmingDelete = false
 
     init(target: MilestoneEditorTarget, onDeleted: @escaping () -> Void = {}) {
@@ -38,13 +40,31 @@ struct MilestoneEditorView: View {
             _dueDate = State(initialValue: defaultDue)
             _autoComplete = State(initialValue: true)
             _weight = State(initialValue: 1)
+            _checkpointText = State(initialValue: "")
         case .existing(let milestone):
             _title = State(initialValue: milestone.title)
             _hasDueDate = State(initialValue: milestone.dueDate != nil)
             _dueDate = State(initialValue: milestone.dueDate ?? defaultDue)
             _autoComplete = State(initialValue: milestone.autoComplete)
             _weight = State(initialValue: milestone.weight)
+            _checkpointText = State(initialValue: milestone.checkpointValue.map { $0.formatted(.number.grouping(.never)) } ?? "")
         }
+    }
+
+    private var checkpointValue: Double? {
+        Double(checkpointText.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
+    }
+
+    private var supportsCheckpoint: Bool {
+        goal?.measurement == .targetValue || goal?.measurement == .numeric
+    }
+
+    /// Typed title, or "Reach 205 lbs" from the value when left empty.
+    private var finalTitle: String {
+        if !trimmedTitle.isEmpty { return trimmedTitle }
+        guard supportsCheckpoint, let value = checkpointValue, let goal else { return "" }
+        let amount = GoalSummaryText.formatted(value, unit: goal.unit)
+        return goal.measurement == .numeric ? "\(amount) logged" : "Reach \(amount)"
     }
 
     private var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -67,10 +87,27 @@ struct MilestoneEditorView: View {
                         DatePicker("Due", selection: $dueDate, displayedComponents: .date)
                     }
                 }
-                Section {
-                    Toggle("Complete automatically", isOn: $autoComplete)
-                } footer: {
-                    Text("When on, the milestone completes once all its tasks and short-term goals are done.")
+                if supportsCheckpoint, let goal {
+                    Section {
+                        HStack {
+                            Text("Completes at")
+                            NumberField(goal.measurement == .numeric ? "Total" : "Value", text: $checkpointText)
+                                .multilineTextAlignment(.trailing)
+                                .accessibilityIdentifier("milestone.checkpoint")
+                            if !goal.unit.isEmpty { Text(goal.unit).foregroundStyle(.secondary) }
+                        }
+                    } footer: {
+                        Text(goal.measurement == .numeric
+                             ? "Completes when the goal's running total reaches this. Leave empty to complete it from its tasks instead."
+                             : "Completes the first time you log this value or better. Leave empty to complete it from its tasks instead.")
+                    }
+                }
+                if !(supportsCheckpoint && checkpointValue != nil) {
+                    Section {
+                        Toggle("Complete automatically", isOn: $autoComplete)
+                    } footer: {
+                        Text("When on, the milestone completes once all its tasks and short-term goals are done.")
+                    }
                 }
                 if goal?.measurement == .milestoneBased {
                     Section {
@@ -94,7 +131,7 @@ struct MilestoneEditorView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.disabled(trimmedTitle.isEmpty)
+                    Button("Save") { save() }.disabled(finalTitle.isEmpty)
                 }
             }
             .confirmationDialog("Delete this milestone?", isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -116,13 +153,14 @@ struct MilestoneEditorView: View {
         let milestone: Milestone
         switch target {
         case .new(let goal):
-            milestone = Milestone(title: trimmedTitle, order: goal.milestones?.count ?? 0)
+            milestone = Milestone(title: finalTitle, order: goal.milestones?.count ?? 0)
             modelContext.insert(milestone)
             milestone.goal = goal
         case .existing(let existing):
             milestone = existing
         }
-        milestone.title = trimmedTitle
+        milestone.title = finalTitle
+        milestone.checkpointValue = supportsCheckpoint ? checkpointValue : nil
         milestone.dueDate = hasDueDate ? dueDate : nil
         milestone.autoComplete = autoComplete
         milestone.weight = weight

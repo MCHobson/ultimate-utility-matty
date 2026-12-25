@@ -71,4 +71,36 @@ final class GoalFlowTests: XCTestCase {
         let taskRow = app.buttons["Module 1"].firstMatch
         XCTAssertTrue(taskRow.waitForExistence(timeout: 10))
     }
+
+    /// Weight milestones complete themselves from weigh-ins (demo: 215 → 203
+    /// so far, so 210 and 205 are reached), and a new one is named from its value.
+    @MainActor
+    func testValueMilestones() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-screen", "goals", "-demoData"]
+        app.launch()
+
+        let goal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Lose 30 lbs")).firstMatch
+        XCTAssertTrue(goal.waitForExistence(timeout: 10))
+        goal.tap()
+        let overview = app.descendants(matching: .any)["goal.overview"]
+        XCTAssertTrue(overview.waitForExistence(timeout: 10))
+        XCTAssertTrue(overview.label.contains("2 of 6 milestones"), "overview: \(overview.label)")
+        XCTAssertTrue(overview.label.contains("next: 200 lbs"), "overview: \(overview.label)")
+
+        let reached = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reach 210 lbs")).firstMatch
+        for _ in 0..<4 where !(reached.exists && reached.isHittable) { app.swipeUp() }
+        XCTAssertTrue(reached.label.contains("Reached"), "row: \(reached.label)")
+
+        let add = app.buttons["goal.addMilestone"]
+        for _ in 0..<4 where !(add.exists && add.isHittable) { app.swipeUp() }
+        add.tap()
+        let value = app.textFields["milestone.checkpoint"]
+        XCTAssertTrue(value.waitForExistence(timeout: 10))
+        value.tap()
+        value.typeText("180")
+        app.navigationBars["New milestone"].buttons["Save"].tap()
+        let added = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reach 180 lbs")).firstMatch
+        XCTAssertTrue(added.waitForExistence(timeout: 10), "titled from its value")
+    }
 }

@@ -55,6 +55,24 @@ extension Goal {
 extension Milestone {
     var isCompletedByHand: Bool { completedAt != nil }
 
+    /// Whether this milestone can complete at a value: its goal is
+    /// target-value or numeric.
+    var supportsCheckpoint: Bool {
+        goal?.measurement == .targetValue || goal?.measurement == .numeric
+    }
+
+    /// "Reached Nov 17", or "At 200 lbs · 6 lbs to go" (nil for a plain milestone).
+    func checkpointText(in graph: GoalGraph) -> String? {
+        guard let goal, let snapshot, let value = checkpointValue,
+              let status = ProgressEngine.checkpoint(of: snapshot, goal: goal.snapshot, entries: graph.entries(of: goal.id))
+        else { return nil }
+        if let reached = status.reachedAt {
+            return "Reached \(reached.formatted(date: .abbreviated, time: .omitted))"
+        }
+        let at = GoalSummaryText.formatted(value, unit: goal.unit)
+        return "At \(at) · \(GoalSummaryText.formatted(status.remaining, unit: goal.unit)) to go"
+    }
+
     var snapshot: MilestoneSnapshot? {
         guard let goal else { return nil }
         return MilestoneSnapshot(
@@ -66,6 +84,8 @@ extension Milestone {
             autoComplete: autoComplete,
             weight: weight,
             order: order
+        ,
+            checkpointValue: checkpointValue
         )
     }
 }

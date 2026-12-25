@@ -84,6 +84,15 @@ final class ScreenshotTour: XCTestCase {
         app.buttons["Study for 100 hours"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Study for 100 hours"].waitForExistence(timeout: 5))
         capture(app, "durationgoal-\(appearance)")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        let weight = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lose 30 lbs'")).firstMatch
+        for _ in 0..<4 where !(weight.exists && weight.isHittable) { app.swipeUp() }
+        weight.tap()
+        XCTAssertTrue(app.navigationBars["Lose 30 lbs"].waitForExistence(timeout: 5))
+        capture(app, "weightgoal-\(appearance)")
+        app.swipeUp()
+        capture(app, "weightgoal2-\(appearance)")
     }
 
     @MainActor
