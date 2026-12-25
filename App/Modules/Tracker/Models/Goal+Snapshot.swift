@@ -61,7 +61,7 @@ extension Milestone {
         goal?.measurement == .targetValue || goal?.measurement == .numeric
     }
 
-    /// "Reached Nov 17", or "At 200 lbs · 6 lbs to go" (nil for a plain milestone).
+    /// "Reached Nov 17", or "6 lbs to go" (nil for a plain milestone).
     func checkpointText(in graph: GoalGraph) -> String? {
         guard let goal, let snapshot, let value = checkpointValue,
               let status = ProgressEngine.checkpoint(of: snapshot, goal: goal.snapshot, entries: graph.entries(of: goal.id))
@@ -69,8 +69,8 @@ extension Milestone {
         if let reached = status.reachedAt {
             return "Reached \(reached.formatted(date: .abbreviated, time: .omitted))"
         }
-        let at = GoalSummaryText.formatted(value, unit: goal.unit)
-        return "At \(at) · \(GoalSummaryText.formatted(status.remaining, unit: goal.unit)) to go"
+        _ = value
+        return "\(GoalSummaryText.formatted(status.remaining, unit: goal.unit)) to go"
     }
 
     var snapshot: MilestoneSnapshot? {
