@@ -14,6 +14,7 @@ struct DiagnosticsView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
+            HealthCheckSection()
             Section("Build") {
                 LabeledContent("App", value: AppIdentity.displayName)
                 LabeledContent("Version", value: Bundle.main.versionString)

@@ -36,10 +36,13 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIRequiresFullScreen: true
         ITSAppUsesNonExemptEncryption: false
+        NSHealthShareUsageDescription: Utility reads your weight and workouts so goals and habits can update themselves. Your health data stays on this iPhone.
     entitlements:
       path: App/Utility.entitlements
       properties:
         com.apple.security.application-groups: [group.com.mchobson.utility]
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mchobson.utility
