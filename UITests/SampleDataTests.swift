@@ -34,7 +34,11 @@ final class SampleDataTests: XCTestCase {
             .waitForExistence(timeout: 10))
 
         app.tabBars.buttons["Today"].tap()
-        app.buttons["sample.remove"].tap()
+        let remove = app.buttons["sample.remove"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 10))
+        let ready = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: remove)
+        wait(for: [ready], timeout: 10)
+        remove.tap()
         let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Remove sample data")).element(boundBy: 1)
         if confirm.waitForExistence(timeout: 5) { confirm.tap() } else { app.sheets.buttons["Remove sample data"].tap() }
         XCTAssertTrue(app.buttons["sample.load"].waitForExistence(timeout: 10))

@@ -26,6 +26,7 @@ targets:
       - package: UtilityKit
         product: TrackerCore
       - target: UtilityWidgets
+      - sdk: AppIntents.framework
     info:
       path: App/Info.plist
       properties:
