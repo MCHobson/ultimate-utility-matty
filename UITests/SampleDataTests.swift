@@ -40,7 +40,7 @@ final class SampleDataTests: XCTestCase {
         wait(for: [ready], timeout: 10)
         remove.tap()
         // The confirmation's button has the same label as the list row.
-        let confirm = app.buttons["sample.confirmRemove"]
+        let confirm = app.buttons.matching(identifier: "sample.confirmRemove").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "confirmation shown")
         confirm.tap()
         XCTAssertTrue(app.buttons["sample.load"].waitForExistence(timeout: 10))
