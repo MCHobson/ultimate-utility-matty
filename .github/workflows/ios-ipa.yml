@@ -49,6 +49,13 @@ jobs:
           if [ "$status" -ne 0 ]; then tail -n 80 build/xcodebuild.log; fi
           exit "$status"
 
+      - name: Check Shortcuts actions are in the app
+        # Shortcuts only lists the app's actions if this metadata was built in.
+        run: |
+          META=build/DerivedData/Build/Products/Release-iphoneos/Utility.app/Metadata.appintents
+          ls -la "$META"
+          grep -ao "LogGoalValueIntent\|CompleteTaskIntent" "$META/extract.actionsdata" | sort -u
+
       - name: Embed entitlements (ad-hoc signature)
         # Unsigned builds carry no entitlements. An ad-hoc signature embeds the
         # App Group entitlement so Sideloadly can carry it over when it re-signs.

@@ -39,8 +39,11 @@ final class SampleDataTests: XCTestCase {
         let ready = expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: remove)
         wait(for: [ready], timeout: 10)
         remove.tap()
-        let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Remove sample data")).element(boundBy: 1)
-        if confirm.waitForExistence(timeout: 5) { confirm.tap() } else { app.sheets.buttons["Remove sample data"].tap() }
+        // The confirmation's button has the same label as the list row.
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@",
+                                                       "Remove sample data", "sample.remove")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "confirmation shown")
+        confirm.tap()
         XCTAssertTrue(app.buttons["sample.load"].waitForExistence(timeout: 10))
 
         app.tabBars.buttons["Goals"].tap()
