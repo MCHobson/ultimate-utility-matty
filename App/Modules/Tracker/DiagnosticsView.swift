@@ -68,6 +68,12 @@ struct SampleDataSection: View {
                 LabeledContent("Loaded", value: "\(sampleGoals.count) goals · \(sampleTasks.count) tasks")
                 Button("Remove sample data", role: .destructive) { confirmingRemove = true }
                     .accessibilityIdentifier("sample.remove")
+                    .confirmationDialog("Remove sample data?", isPresented: $confirmingRemove, titleVisibility: .visible) {
+                        Button("Remove sample data", role: .destructive) { SampleData.remove(from: modelContext) }
+                            .accessibilityIdentifier("sample.confirmRemove")
+                    } message: {
+                        Text("Deletes the sample goals, tasks and categories. Your own tasks linked to them are kept and unlinked; anything you logged directly on a sample goal goes with it.")
+                    }
             } else {
                 Button("Load sample data") { SampleData.load(into: modelContext) }
                     .accessibilityIdentifier("sample.load")
@@ -76,11 +82,6 @@ struct SampleDataSection: View {
             Text("Sample data")
         } footer: {
             Text("Example goals, tasks and habits to try the app with. They sit alongside your own and can be removed in one go; your own items are never touched.")
-        }
-        .confirmationDialog("Remove sample data?", isPresented: $confirmingRemove, titleVisibility: .visible) {
-            Button("Remove sample data", role: .destructive) { SampleData.remove(from: modelContext) }
-        } message: {
-            Text("Deletes the sample goals, tasks and categories. Your own tasks linked to them are kept and unlinked; anything you logged directly on a sample goal goes with it.")
         }
     }
 }
