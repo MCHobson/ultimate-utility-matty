@@ -11,7 +11,7 @@ struct UtilityApp: App {
     init() {
         let launch = LaunchOptions(arguments: ProcessInfo.processInfo.arguments)
         self.launch = launch
-        let container = AppStore.makeContainer(launch: launch)
+        let container = AppStore.sharedContainer(launch: launch)
         self.container = container
         NotificationService.shared.configure(container: container, enabled: !launch.usesThrowawayStore)
         AppGroupHeartbeat.shared()?.recordAppOpen()

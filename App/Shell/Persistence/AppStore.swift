@@ -11,6 +11,18 @@ enum AppStore {
     /// to a temporary one, so the user is told instead of the app closing.
     @MainActor static var openError: String?
 
+    /// The one container, shared by the app and its Shortcuts actions (which
+    /// can run with the app in the background).
+    @MainActor private static var shared: ModelContainer?
+
+    @MainActor
+    static func sharedContainer(launch: LaunchOptions = LaunchOptions()) -> ModelContainer {
+        if let shared { return shared }
+        let container = makeContainer(launch: launch)
+        shared = container
+        return container
+    }
+
     @MainActor
     static func makeContainer(launch: LaunchOptions) -> ModelContainer {
         do {

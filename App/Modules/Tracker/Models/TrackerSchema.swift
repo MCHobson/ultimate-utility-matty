@@ -17,6 +17,8 @@ enum TrackerSchemaV1: VersionedSchema {
     @Model
     final class TaskItem {
         var id: UUID = UUID()
+        /// Added by "Load sample data"; "Remove sample data" deletes it.
+        var isSample: Bool = false
         var title: String = ""
         var notes: String = ""
         /// `Priority.rawValue` from TrackerCore.
@@ -79,6 +81,8 @@ enum TrackerSchemaV1: VersionedSchema {
     @Model
     final class TaskCategory {
         var id: UUID = UUID()
+        /// Added by "Load sample data"; "Remove sample data" deletes it.
+        var isSample: Bool = false
         var name: String = ""
         /// A `CategoryPalette` key from TrackerCore.
         var colorKey: String = "slate"
@@ -98,6 +102,8 @@ extension TrackerSchemaV1 {
     @Model
     final class Goal {
         var id: UUID = UUID()
+        /// Added by "Load sample data"; "Remove sample data" deletes it.
+        var isSample: Bool = false
         var title: String = ""
         var notes: String = ""
         /// `GoalHorizon.rawValue`

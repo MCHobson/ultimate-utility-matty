@@ -1,4 +1,5 @@
 import ShellCore
+import SwiftData
 import SwiftUI
 import TrackerCore
 
@@ -14,6 +15,7 @@ struct DiagnosticsView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
+            SampleDataSection()
             HealthCheckSection()
             Section("Build") {
                 LabeledContent("App", value: AppIdentity.displayName)
@@ -48,5 +50,37 @@ extension Bundle {
         let version = infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let build = infoDictionary?["CFBundleVersion"] as? String ?? "?"
         return "\(version) (\(build))"
+    }
+}
+
+/// Load or remove the demo goals, tasks and habits.
+struct SampleDataSection: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query(filter: #Predicate<TaskItem> { $0.isSample }) private var sampleTasks: [TaskItem]
+    @Query(filter: #Predicate<Goal> { $0.isSample }) private var sampleGoals: [Goal]
+    @State private var confirmingRemove = false
+
+    private var isLoaded: Bool { !sampleTasks.isEmpty || !sampleGoals.isEmpty }
+
+    var body: some View {
+        Section {
+            if isLoaded {
+                LabeledContent("Loaded", value: "\(sampleGoals.count) goals · \(sampleTasks.count) tasks")
+                Button("Remove sample data", role: .destructive) { confirmingRemove = true }
+                    .accessibilityIdentifier("sample.remove")
+            } else {
+                Button("Load sample data") { SampleData.load(into: modelContext) }
+                    .accessibilityIdentifier("sample.load")
+            }
+        } header: {
+            Text("Sample data")
+        } footer: {
+            Text("Example goals, tasks and habits to try the app with. They sit alongside your own and can be removed in one go; your own items are never touched.")
+        }
+        .confirmationDialog("Remove sample data?", isPresented: $confirmingRemove, titleVisibility: .visible) {
+            Button("Remove sample data", role: .destructive) { SampleData.remove(from: modelContext) }
+        } message: {
+            Text("Deletes the sample goals, tasks and categories. Your own tasks linked to them are kept and unlinked; anything you logged directly on a sample goal goes with it.")
+        }
     }
 }

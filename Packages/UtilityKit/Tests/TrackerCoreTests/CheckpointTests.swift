@@ -82,3 +82,19 @@ private func day(_ n: Int) -> Date {
         #expect(ProgressEngine.progress(of: milestone, in: graph, context: context).isComplete)
     }
 }
+
+@Suite struct GoalLogRulesTests {
+    @Test func sameDaySameValueIsADuplicate() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        let goal = UUID()
+        let morning = calendar.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 7))!
+        let evening = calendar.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 20))!
+        let tomorrow = calendar.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 7))!
+        let existing = [ProgressEntrySnapshot(goalID: goal, date: morning, value: 203.4)]
+        #expect(GoalLogRules.isDuplicate(value: 203.4, at: evening, existing: existing, calendar: calendar))
+        #expect(!GoalLogRules.isDuplicate(value: 202.8, at: evening, existing: existing, calendar: calendar))
+        #expect(!GoalLogRules.isDuplicate(value: 203.4, at: tomorrow, existing: existing, calendar: calendar))
+        #expect(GoalLogRules.acceptsValues(.targetValue) && !GoalLogRules.acceptsValues(.taskBased))
+    }
+}
