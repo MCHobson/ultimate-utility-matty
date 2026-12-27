@@ -15,7 +15,7 @@ final class TaskFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No tasks yet"].waitForExistence(timeout: 10))
 
         // Create
-        app.buttons["Add task"].tap()
+        app.addNew("Task")
         let title = app.textFields["task.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         title.tap()
@@ -56,7 +56,7 @@ final class TaskFlowTests: XCTestCase {
         app.launchArguments = ["-screen", "tasks", "-inMemory"]
         app.launch()
 
-        app.buttons["Add task"].tap()
+        app.addNew("Task")
         app.buttons["Manage categories"].tap()
         XCTAssertTrue(app.navigationBars["Categories"].waitForExistence(timeout: 5))
         app.buttons["Add category"].tap()

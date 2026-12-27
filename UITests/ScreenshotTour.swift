@@ -3,7 +3,7 @@ import XCTest
 /// Opens each Tracker screen with demo data in light and dark mode and
 /// attaches screenshots. CI publishes them to the ci-screenshots branch.
 final class ScreenshotTour: XCTestCase {
-    private let screens = ["today", "tasks", "goals", "habits", "insights"]
+    private let screens = ["today", "tracker", "habits", "insights", "notes"]
 
     override func setUp() {
         continueAfterFailure = false
@@ -13,15 +13,20 @@ final class ScreenshotTour: XCTestCase {
     func testCaptureEveryScreen() {
         for appearance in ["light", "dark"] {
             for screen in screens {
-                let app = launch(screen: screen, appearance: appearance)
+                var app = launch(screen: screen, appearance: appearance)
                 XCTAssertTrue(app.navigationBars[screen.capitalized].waitForExistence(timeout: 10),
                               "\(screen) did not open")
                 capture(app, "\(screen)-\(appearance)")
 
-                if screen == "tasks" {
+                if screen == "tracker" {
+                    let boxes = app.buttons["tracker.habits"]
+                    app.scrollTo(boxes, attempts: 10)
+                    capture(app, "tracker2-\(appearance)")
+                    app.terminate()
+                    app = launch(screen: screen, appearance: appearance)
                     captureTaskSheets(app, appearance: appearance)
-                }
-                if screen == "goals" {
+                    app.terminate()
+                    app = launch(screen: screen, appearance: appearance)
                     captureGoalScreens(app, appearance: appearance)
                 }
                 if screen == "habits" {
@@ -40,18 +45,25 @@ final class ScreenshotTour: XCTestCase {
 
     @MainActor
     private func captureTaskSheets(_ app: XCUIApplication, appearance: String) {
-        app.buttons["Add task"].tap()
+        app.buttons["tracker.add"].tap()
+        XCTAssertTrue(app.buttons["Long-term goal"].waitForExistence(timeout: 5))
+        capture(app, "addmenu-\(appearance)")
+        app.buttons["Task"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["New task"].waitForExistence(timeout: 5))
         capture(app, "newtask-\(appearance)")
         app.buttons["Cancel"].tap()
 
-        app.buttons["Submit practice test A"].firstMatch.tap()
+        let practice = app.buttons["Submit practice test A"].firstMatch
+        app.scrollTo(practice)
+        practice.tap()
         XCTAssertTrue(app.navigationBars["Edit task"].waitForExistence(timeout: 5))
         capture(app, "edittask-\(appearance)")
         app.buttons["Cancel"].tap()
 
         // Time section of a task with a running timer and a past session.
-        app.buttons["Watch module 4"].firstMatch.tap()
+        let watch = app.buttons["Watch module 4"].firstMatch
+        app.scrollTo(watch)
+        watch.tap()
         XCTAssertTrue(app.navigationBars["Edit task"].waitForExistence(timeout: 5))
         let logTime = app.buttons["Log time"]
         for _ in 0..<4 where !logTime.isHittable { app.swipeUp() }

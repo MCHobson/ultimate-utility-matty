@@ -148,11 +148,7 @@ struct GoalDetailView: View {
     private func milestonesSection(graph: GoalGraph, dateContext: DateContext) -> some View {
         Section {
             ForEach(goal.sortedMilestones) { milestone in
-                NavigationLink {
-                    MilestoneDetailView(milestone: milestone)
-                } label: {
-                    MilestoneRow(milestone: milestone, graph: graph, dateContext: dateContext)
-                }
+                MilestoneLinkRow(milestone: milestone, graph: graph, dateContext: dateContext)
             }
             .onDelete { offsets in
                 let milestones = goal.sortedMilestones
@@ -174,7 +170,7 @@ struct GoalDetailView: View {
     private func childGoalsSection(graph: GoalGraph, dateContext: DateContext) -> some View {
         Section("Short-term goals") {
             ForEach((goal.childGoals ?? []).sorted { $0.createdAt < $1.createdAt }) { child in
-                GoalLinkRow(goal: child, graph: graph, dateContext: dateContext)
+                GoalLinkRow(goal: child, graph: graph, dateContext: dateContext, opensAsSheet: true)
             }
             Button("Add short-term goal", systemImage: "plus") {
                 goalEditor = .new(horizon: .shortTerm, parent: .goal(goal.id))
@@ -212,6 +208,25 @@ struct LinkedTaskRows: View {
                     onOpen(task)
                 }
             }
+        }
+    }
+}
+
+/// A milestone row that opens the milestone as a pop-up sheet (one level deep).
+struct MilestoneLinkRow: View {
+    let milestone: Milestone
+    let graph: GoalGraph
+    let dateContext: DateContext
+    @State private var showingSheet = false
+
+    var body: some View {
+        Button { showingSheet = true } label: {
+            MilestoneRow(milestone: milestone, graph: graph, dateContext: dateContext)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .sheet(isPresented: $showingSheet) {
+            DetailSheet { MilestoneDetailView(milestone: milestone) }
         }
     }
 }

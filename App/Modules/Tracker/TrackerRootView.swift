@@ -1,60 +1,68 @@
 import SwiftData
 import SwiftUI
 
+/// The bottom tabs: Today, Tracker (goals, tasks, and boxes for Habits and
+/// Insights), Notes, and two places saved for later.
 enum TrackerTab: String, CaseIterable, Identifiable {
-    case today, tasks, goals, habits, insights
+    case today, tracker, notes, tbd1, tbd2
 
     var id: String { rawValue }
 
+    /// `-screen` launch values; the old tab names open where they live now.
     init(screen: String?) {
-        self = screen.flatMap(TrackerTab.init(rawValue:)) ?? .today
+        switch screen {
+        case "tracker", "tasks", "goals", "habits", "insights": self = .tracker
+        case "notes": self = .notes
+        case "tbd1": self = .tbd1
+        case "tbd2": self = .tbd2
+        default: self = .today
+        }
     }
 
-    var title: String { rawValue.capitalized }
+    var title: String {
+        switch self {
+        case .today: "Today"
+        case .tracker: "Tracker"
+        case .notes: "Notes"
+        case .tbd1, .tbd2: "TBD"
+        }
+    }
 
     var systemImage: String {
         switch self {
         case .today: "sun.max"
-        case .tasks: "checklist"
-        case .goals: "target"
-        case .habits: "flame"
-        case .insights: "chart.xyaxis.line"
-        }
-    }
-
-    var phase: String {
-        switch self {
-        case .tasks: "Phase 1"
-        case .goals: "Phase 2"
-        case .habits: "Phase 4"
-        case .insights: "Phase 5"
-        case .today: "Phase 6"
+        case .tracker: "checklist"
+        case .notes: "note.text"
+        case .tbd1, .tbd2: "square.dashed"
         }
     }
 }
 
 struct TrackerRootView: View {
     @State private var selection: TrackerTab
+    @State private var trackerPath: [TrackerPage]
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
 
-    init(initialTab: TrackerTab) {
-        _selection = State(initialValue: initialTab)
+    init(screen: String?) {
+        _selection = State(initialValue: TrackerTab(screen: screen))
+        switch screen {
+        case "habits": _trackerPath = State(initialValue: [.habits])
+        case "insights": _trackerPath = State(initialValue: [.insights])
+        default: _trackerPath = State(initialValue: [])
+        }
     }
 
     var body: some View {
         TabView(selection: $selection) {
             ForEach(TrackerTab.allCases) { tab in
-                NavigationStack {
-                    screen(for: tab)
-                        .navigationTitle(tab.title)
-                }
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    RunningTimerBar()
-                }
-                .tabItem { Label(tab.title, systemImage: tab.systemImage) }
-                .tag(tab)
-                .accessibilityIdentifier("tab.\(tab.rawValue)")
+                stack(for: tab)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        RunningTimerBar()
+                    }
+                    .tabItem { Label(tab.title, systemImage: tab.systemImage) }
+                    .tag(tab)
+                    .accessibilityIdentifier("tab.\(tab.rawValue)")
             }
         }
         // Repeating tasks move past missed occurrences on launch and on return.
@@ -74,19 +82,36 @@ struct TrackerRootView: View {
     }
 
     @ViewBuilder
-    private func screen(for tab: TrackerTab) -> some View {
+    private func stack(for tab: TrackerTab) -> some View {
         switch tab {
         case .today:
-            // Today is designed last (PLAN.md Phase 6), once the pieces exist.
-            DiagnosticsView()
-        case .tasks:
-            TasksView()
-        case .goals:
-            GoalsView()
-        case .habits:
-            HabitsView()
-        case .insights:
-            InsightsView()
+            NavigationStack {
+                // Today is designed last (PLAN.md Phase 6), once the pieces exist.
+                DiagnosticsView().navigationTitle(tab.title)
+            }
+        case .tracker:
+            NavigationStack(path: $trackerPath) {
+                TrackerHomeView { trackerPath.append($0) }
+                    .navigationTitle(tab.title)
+                    .navigationDestination(for: TrackerPage.self) { page in
+                        switch page {
+                        case .habits: HabitsView().navigationTitle("Habits")
+                        case .insights: InsightsView().navigationTitle("Insights")
+                        }
+                    }
+            }
+        case .notes:
+            NavigationStack {
+                PlaceholderTabView(title: "Notes", message: "Notes for half-baked ideas are coming next.",
+                                   systemImage: "note.text")
+                    .navigationTitle(tab.title)
+            }
+        case .tbd1, .tbd2:
+            NavigationStack {
+                PlaceholderTabView(title: "TBD", message: "This tab is saved for a future utility.",
+                                   systemImage: "square.dashed")
+                    .navigationTitle(tab.title)
+            }
         }
     }
 }

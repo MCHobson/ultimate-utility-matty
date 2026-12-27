@@ -15,7 +15,7 @@ final class SampleDataTests: XCTestCase {
 
         // One task of the user's own first.
         XCTAssertTrue(app.staticTexts["No tasks yet"].waitForExistence(timeout: 10))
-        app.buttons["Add task"].tap()
+        app.addNew("Task")
         let title = app.textFields["task.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 10))
         title.tap()
@@ -29,7 +29,7 @@ final class SampleDataTests: XCTestCase {
         load.tap()
         XCTAssertTrue(app.buttons["sample.remove"].waitForExistence(timeout: 10))
 
-        app.tabBars.buttons["Goals"].tap()
+        app.tabBars.buttons["Tracker"].tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Lose 30 lbs")).firstMatch
             .waitForExistence(timeout: 10))
 
@@ -45,10 +45,11 @@ final class SampleDataTests: XCTestCase {
         confirm.tap()
         XCTAssertTrue(app.buttons["sample.load"].waitForExistence(timeout: 10))
 
-        app.tabBars.buttons["Goals"].tap()
+        app.tabBars.buttons["Tracker"].tap()
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Lose 30 lbs")).firstMatch
             .waitForExistence(timeout: 3))
-        app.tabBars.buttons["Tasks"].tap()
+        let own = app.buttons["Complete My own task"]
+        app.scrollTo(own)
         XCTAssertTrue(app.buttons["Complete My own task"].waitForExistence(timeout: 10), "own task kept")
         XCTAssertFalse(app.buttons["Complete Watch module 4"].exists, "sample tasks removed")
     }

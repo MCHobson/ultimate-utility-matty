@@ -16,8 +16,7 @@ final class GoalFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No goals yet"].waitForExistence(timeout: 10))
 
         // Long-term goal (defaults to milestone-based)
-        app.buttons["Add goal"].tap()
-        app.buttons["Long-term goal"].tap()
+        app.addNew("Long-term goal")
         let goalTitle = app.textFields["goal.title"]
         XCTAssertTrue(goalTitle.waitForExistence(timeout: 10))
         goalTitle.tap()
@@ -66,9 +65,9 @@ final class GoalFlowTests: XCTestCase {
         XCTAssertTrue(goalRow.waitForExistence(timeout: 10))
         XCTAssertTrue((goalRow.value as? String ?? "").hasPrefix("100%"), "value: \(goalRow.value ?? "")")
 
-        // The task shows up in the Tasks tab, linked to the milestone.
-        app.tabBars.buttons["Tasks"].tap()
+        // The task shows up in the Tracker list too, under Tasks.
         let taskRow = app.buttons["Module 1"].firstMatch
+        app.scrollTo(taskRow)
         XCTAssertTrue(taskRow.waitForExistence(timeout: 10))
     }
 

@@ -16,7 +16,7 @@ enum AppModules {
     static func rootView(for module: ModuleDescriptor, launch: LaunchOptions) -> some View {
         switch module.id {
         case TrackerModule.descriptor.id:
-            TrackerRootView(initialTab: TrackerTab(screen: launch.screen))
+            TrackerRootView(screen: launch.screen)
         default:
             ContentUnavailableView(module.displayName, systemImage: module.systemImage)
         }

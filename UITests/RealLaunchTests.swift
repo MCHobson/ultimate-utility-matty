@@ -10,7 +10,7 @@ final class RealLaunchTests: XCTestCase {
         app.launchArguments = ["-screen", "tasks"]
         app.launch()
 
-        XCTAssertTrue(app.navigationBars["Tasks"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.navigationBars["Tracker"].waitForExistence(timeout: 15))
         // The reminder refresh runs shortly after launch; give it time.
         sleep(5)
         XCTAssertEqual(app.state, .runningForeground, "the app closed after launch")

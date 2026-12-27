@@ -34,7 +34,7 @@ final class HabitFlowTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.staticTexts["No tasks yet"].waitForExistence(timeout: 10))
-        app.buttons["Add task"].tap()
+        app.addNew("Task")
         let title = app.textFields["task.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 10))
         title.tap()
@@ -65,7 +65,7 @@ final class HabitFlowTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.staticTexts["No tasks yet"].waitForExistence(timeout: 10))
-        app.buttons["Add task"].tap()
+        app.addNew("Task")
         let title = app.textFields["task.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 10))
         title.tap()

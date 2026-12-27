@@ -13,7 +13,7 @@ final class TimerFlowTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.staticTexts["No tasks yet"].waitForExistence(timeout: 10))
-        app.buttons["Add task"].tap()
+        app.addNew("Task")
         let title = app.textFields["task.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 10))
         title.tap()
@@ -27,9 +27,9 @@ final class TimerFlowTests: XCTestCase {
         app.buttons["Start timer"].firstMatch.tap()
         let stop = app.buttons["timer.stop"]
         XCTAssertTrue(stop.waitForExistence(timeout: 10), "timer bar should appear")
-        app.tabBars.buttons["Goals"].tap()
+        app.tabBars.buttons["Today"].tap()
         XCTAssertTrue(stop.waitForExistence(timeout: 5), "timer bar shows on other tabs too")
-        app.tabBars.buttons["Tasks"].tap()
+        app.tabBars.buttons["Tracker"].tap()
 
         stop.tap()
         XCTAssertTrue(stop.waitForNonExistence(timeout: 10), "timer bar should go away")

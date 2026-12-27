@@ -64,7 +64,7 @@ struct MilestoneDetailView: View {
 
                 Section("Short-term goals") {
                     ForEach((milestone.childGoals ?? []).sorted { $0.createdAt < $1.createdAt }) { child in
-                        GoalLinkRow(goal: child, graph: graph, dateContext: dateContext)
+                        GoalLinkRow(goal: child, graph: graph, dateContext: dateContext, opensAsSheet: true)
                     }
                     Button("Add short-term goal", systemImage: "plus") {
                         goalEditor = .new(horizon: .shortTerm, parent: .milestone(milestone.id))
