@@ -41,6 +41,7 @@ enum TrackerTab: String, CaseIterable, Identifiable {
 struct TrackerRootView: View {
     @State private var selection: TrackerTab
     @State private var trackerPath: [TrackerPage]
+    @State private var notesPath: [UUID] = []
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
 
@@ -101,9 +102,8 @@ struct TrackerRootView: View {
                     }
             }
         case .notes:
-            NavigationStack {
-                PlaceholderTabView(title: "Notes", message: "Notes for half-baked ideas are coming next.",
-                                   systemImage: "note.text")
+            NavigationStack(path: $notesPath) {
+                NotesView(path: $notesPath)
                     .navigationTitle(tab.title)
             }
         case .tbd1, .tbd2:

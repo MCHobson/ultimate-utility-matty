@@ -25,6 +25,8 @@ targets:
         product: ShellCore
       - package: UtilityKit
         product: TrackerCore
+      - package: UtilityKit
+        product: NotesCore
       - target: UtilityWidgets
       - sdk: AppIntents.framework
     info:

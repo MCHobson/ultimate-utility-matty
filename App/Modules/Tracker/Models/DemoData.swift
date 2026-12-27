@@ -1,4 +1,5 @@
 import Foundation
+import NotesCore
 import SwiftData
 import TrackerCore
 
@@ -218,5 +219,31 @@ enum DemoData {
         // Repeats after completion: never missed, so no badge.
         repeating("Water plants", RecurrenceRule(frequency: .daily, interval: 3, mode: .afterCompletion), anchorDay: 1,
                   category: admin) { _ in false }
+
+        seedNotes(into: context, now: now)
+    }
+
+    /// Notes with headings, bold text, bullets and a checklist.
+    static func seedNotes(into context: ModelContext, now: Date) {
+        func note(_ lines: [NoteRichText.Line], hoursAgo: Double, pinned: Bool = false) {
+            let text = NoteRichText.make(lines)
+            let when = now.addingTimeInterval(-hoursAgo * 3600)
+            let note = Note(plainText: text.string, richText: NoteRichText.encode(text), now: when)
+            note.pinnedAt = pinned ? when : nil
+            context.insert(note)
+        }
+        note([.heading("App ideas"),
+              .body("Little things that would make Utility better:"),
+              .marker(.bullet, "Salary tracker, year over year"),
+              .marker(.bullet, "Widget for today's tasks"),
+              .bold("Next: try the Shortcuts weight automation.")], hoursAgo: 2, pinned: true)
+        note([.heading("Weekend errands"),
+              .marker(.checked, "Return library books"),
+              .marker(.unchecked, "Pick up dry cleaning"),
+              .marker(.unchecked, "Buy gift for Sam")], hoursAgo: 5)
+        note([.body("Book recommendations"),
+              .body("The Pragmatic Programmer, Atomic Habits")], hoursAgo: 30)
+        note([.heading("Garden plan"),
+              .body("Tomatoes along the fence, herbs by the door.")], hoursAgo: 24 * 9)
     }
 }

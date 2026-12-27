@@ -11,7 +11,7 @@ enum TrackerSchemaV1: VersionedSchema {
 
     static var models: [any PersistentModel.Type] {
         [TaskItem.self, Subtask.self, TaskCategory.self, Goal.self, Milestone.self, ProgressEntry.self, TimeEntry.self,
-         TaskCompletion.self, PausePeriod.self]
+         TaskCompletion.self, PausePeriod.self, Note.self]
     }
 
     @Model
@@ -229,6 +229,30 @@ extension TrackerSchemaV1 {
     }
 }
 
+extension TrackerSchemaV1 {
+
+    /// A note in the Notes tab. The formatted text is stored as RTF; the plain
+    /// text alongside it is for the list, titles and search.
+    @Model
+    final class Note {
+        var id: UUID = UUID()
+        /// Added by "Load sample data"; "Remove sample data" deletes it.
+        var isSample: Bool = false
+        var richText: Data?
+        var plainText: String = ""
+        var createdAt: Date = Date()
+        var updatedAt: Date = Date()
+        var pinnedAt: Date?
+
+        init(plainText: String = "", richText: Data? = nil, now: Date = Date()) {
+            self.plainText = plainText
+            self.richText = richText
+            self.createdAt = now
+            self.updatedAt = now
+        }
+    }
+}
+
 enum TrackerMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] { [TrackerSchemaV1.self] }
     static var stages: [MigrationStage] { [] }
@@ -243,3 +267,4 @@ typealias ProgressEntry = TrackerSchemaV1.ProgressEntry
 typealias TimeEntry = TrackerSchemaV1.TimeEntry
 typealias TaskCompletion = TrackerSchemaV1.TaskCompletion
 typealias PausePeriod = TrackerSchemaV1.PausePeriod
+typealias Note = TrackerSchemaV1.Note

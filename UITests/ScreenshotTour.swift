@@ -32,6 +32,16 @@ final class ScreenshotTour: XCTestCase {
                 if screen == "habits" {
                     captureHabitScreens(app, appearance: appearance)
                 }
+                if screen == "notes" {
+                    app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'App ideas'")).firstMatch.tap()
+                    XCTAssertTrue(app.textViews["note.editor"].waitForExistence(timeout: 5))
+                    capture(app, "note-\(appearance)")
+                    app.navigationBars.buttons.element(boundBy: 0).tap()
+                    app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Weekend errands'")).firstMatch.tap()
+                    XCTAssertTrue(app.textViews["note.editor"].waitForExistence(timeout: 5))
+                    app.textViews["note.editor"].tap()
+                    capture(app, "notekeyboard-\(appearance)")
+                }
                 if screen == "insights" {
                     app.swipeUp()
                     capture(app, "insights2-\(appearance)")

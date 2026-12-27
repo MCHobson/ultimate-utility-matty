@@ -9,11 +9,14 @@ let package = Package(
     products: [
         .library(name: "ShellCore", targets: ["ShellCore"]),
         .library(name: "TrackerCore", targets: ["TrackerCore"]),
+        .library(name: "NotesCore", targets: ["NotesCore"]),
     ],
     targets: [
         .target(name: "ShellCore"),
         .target(name: "TrackerCore", dependencies: ["ShellCore"]),
         .testTarget(name: "ShellCoreTests", dependencies: ["ShellCore"]),
+        .target(name: "NotesCore"),
         .testTarget(name: "TrackerCoreTests", dependencies: ["TrackerCore"]),
+        .testTarget(name: "NotesCoreTests", dependencies: ["NotesCore"]),
     ]
 )

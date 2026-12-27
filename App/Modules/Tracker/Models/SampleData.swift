@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 /// "Load sample data" / "Remove sample data" on the Today tab: the demo goals,
-/// tasks and habits, tagged so removing them never touches the user's own.
+/// tasks, habits and notes, tagged so removing them never touches the user's own.
 @MainActor
 enum SampleData {
     static func isLoaded(in context: ModelContext) -> Bool {
@@ -23,6 +23,8 @@ enum SampleData {
                 goal.isSample = true
             } else if let category = model as? TaskCategory {
                 category.isSample = true
+            } else if let note = model as? Note {
+                note.isSample = true
             }
         }
         // The demo has a timer running; it mustn't run alongside the user's own.
@@ -45,6 +47,9 @@ enum SampleData {
         }
         for category in (try? context.fetch(FetchDescriptor<TaskCategory>(predicate: #Predicate { $0.isSample }))) ?? [] {
             context.delete(category)
+        }
+        for note in (try? context.fetch(FetchDescriptor<Note>(predicate: #Predicate { $0.isSample }))) ?? [] {
+            context.delete(note)
         }
         try? context.save()
     }
