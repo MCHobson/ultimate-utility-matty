@@ -24,12 +24,12 @@ final class TaskFlowTests: XCTestCase {
 
         let row = app.buttons["Buy milk"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5), "new task should appear in the list")
-        XCTAssertTrue(header(app, "No date · 1").exists)
+        XCTAssertTrue(header(app, "Tasks · No date · 1").exists)
 
         // Complete, then it moves to Completed
         app.buttons["Complete Buy milk"].tap()
         XCTAssertTrue(app.buttons["Mark Buy milk not done"].waitForExistence(timeout: 5))
-        XCTAssertTrue(header(app, "Completed · 1").waitForExistence(timeout: 5))
+        XCTAssertTrue(header(app, "Tasks · Completed · 1").waitForExistence(timeout: 5))
 
         // Edit: add a subtask and a high priority
         row.tap()

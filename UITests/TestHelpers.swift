@@ -11,9 +11,14 @@ extension XCUIApplication {
         option.tap()
     }
 
-    /// Swipes up until the element is on screen.
+    /// Scrolls up in short, slow drags (no momentum, so nothing is skipped)
+    /// until the element is on screen.
     @MainActor
-    func scrollTo(_ element: XCUIElement, attempts: Int = 6) {
-        for _ in 0..<attempts where !(element.exists && element.isHittable) { swipeUp() }
+    func scrollTo(_ element: XCUIElement, attempts: Int = 12) {
+        for _ in 0..<attempts where !(element.exists && element.isHittable) {
+            let start = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            let end = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
     }
 }
