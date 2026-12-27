@@ -22,6 +22,7 @@ extension TaskItem {
             priority: priority,
             dueDate: dueDate,
             hasDueTime: hasDueTime,
+            dueIsWeek: dueIsWeek,
             completedAt: completedAt,
             createdAt: createdAt,
             categoryID: category?.id,

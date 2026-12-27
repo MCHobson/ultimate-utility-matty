@@ -9,6 +9,9 @@ public struct TaskSnapshot: Identifiable, Hashable, Sendable {
     /// When the task is due. With `hasDueTime == false` only the day counts.
     public var dueDate: Date?
     public var hasDueTime: Bool
+    /// Due "sometime this week": `dueDate` is the week's last day, and the
+    /// task counts as due all week (never with a time).
+    public var dueIsWeek: Bool
     public var completedAt: Date?
     public var createdAt: Date
     public var categoryID: UUID?
@@ -28,6 +31,7 @@ public struct TaskSnapshot: Identifiable, Hashable, Sendable {
         priority: Priority = .none,
         dueDate: Date? = nil,
         hasDueTime: Bool = false,
+        dueIsWeek: Bool = false,
         completedAt: Date? = nil,
         createdAt: Date = Date(),
         categoryID: UUID? = nil,
@@ -40,7 +44,8 @@ public struct TaskSnapshot: Identifiable, Hashable, Sendable {
         self.title = title
         self.priority = priority
         self.dueDate = dueDate
-        self.hasDueTime = hasDueTime
+        self.hasDueTime = hasDueTime && !dueIsWeek
+        self.dueIsWeek = dueIsWeek
         self.completedAt = completedAt
         self.createdAt = createdAt
         self.categoryID = categoryID

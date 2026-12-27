@@ -220,6 +220,13 @@ enum DemoData {
         repeating("Water plants", RecurrenceRule(frequency: .daily, interval: 3, mode: .afterCompletion), anchorDay: 1,
                   category: admin) { _ in false }
 
+        // Due sometime this week, and one for next week.
+        let thisWeekEnd = WeekDue.lastDay(ofWeekContaining: now, calendar: weekCalendar)
+        task("Book dentist appointment", due: thisWeekEnd, category: health).dueIsWeek = true
+        if let nextWeek = weekCalendar.date(byAdding: .day, value: 7, to: thisWeekEnd) {
+            task("Clean out the garage", due: nextWeek, category: admin).dueIsWeek = true
+        }
+
         seedNotes(into: context, now: now)
     }
 

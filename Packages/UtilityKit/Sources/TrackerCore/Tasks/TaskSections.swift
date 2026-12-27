@@ -2,12 +2,13 @@ import Foundation
 
 /// The groups the Tasks tab shows, in display order.
 public enum TaskSection: String, CaseIterable, Sendable {
-    case overdue, today, upcoming, someday, completed
+    case overdue, today, thisWeek, upcoming, someday, completed
 
     public var title: String {
         switch self {
         case .overdue: "Overdue"
         case .today: "Today"
+        case .thisWeek: "This week"
         case .upcoming: "Upcoming"
         case .someday: "No date"
         case .completed: "Completed"
@@ -43,7 +44,7 @@ public enum TaskSections {
             guard let items = buckets[section], !items.isEmpty else { return nil }
             let sorted: [TaskSnapshot]
             switch section {
-            case .overdue, .today:
+            case .overdue, .today, .thisWeek:
                 sorted = items.sorted(by: queueOrder)
             case .upcoming:
                 sorted = items.sorted {
@@ -64,8 +65,27 @@ public enum TaskSections {
         case .completed: .completed
         case .overdue: .overdue
         case .dueToday: .today
+        case .dueThisWeek: .thisWeek
         case .upcoming: .upcoming
         case .noDueDate: .someday
         }
+    }
+}
+
+/// "Sometime this week" due dates.
+public enum WeekDue {
+    /// The start of the last day of the week that contains `date`, using the
+    /// calendar's first weekday (the "Week starts on" setting).
+    public static func lastDay(ofWeekContaining date: Date, calendar: Calendar) -> Date {
+        guard let week = calendar.dateInterval(of: .weekOfYear, for: date),
+              let last = calendar.date(byAdding: .day, value: -1, to: week.end) else {
+            return calendar.startOfDay(for: date)
+        }
+        return calendar.startOfDay(for: last)
+    }
+
+    /// The first day of a week task's week (six days before its last day).
+    public static func firstDay(forLastDay lastDay: Date, calendar: Calendar) -> Date {
+        calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: lastDay)) ?? lastDay
     }
 }

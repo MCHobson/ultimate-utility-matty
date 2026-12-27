@@ -16,6 +16,7 @@ struct DiagnosticsView: View {
                     .foregroundStyle(.secondary)
             }
             SampleDataSection()
+            BackupSection()
             HealthCheckSection()
             Section("Build") {
                 LabeledContent("App", value: AppIdentity.displayName)

@@ -62,19 +62,40 @@ struct TaskEditorView: View {
                     .pickerStyle(.segmented)
                 }
 
-                Section("Due") {
+                Section {
                     Toggle("Due date", isOn: $draft.hasDueDate.animation())
                     if draft.hasDueDate {
-                        DatePicker("Date", selection: $draft.dueDate, displayedComponents: .date)
-                        Toggle("Time", isOn: $draft.hasDueTime.animation())
-                        if draft.hasDueTime {
-                            DatePicker("Time", selection: $draft.dueDate, displayedComponents: .hourAndMinute)
+                        if draft.repeatFrequency == nil {
+                            Picker("Due on", selection: $draft.dueIsWeek.animation()) {
+                                Text("A day").tag(false)
+                                Text("Sometime that week").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                            .accessibilityIdentifier("task.dueKind")
                         }
-                        ReminderPicker(minutes: $draft.reminderOffsetMinutes, hasDueTime: draft.hasDueTime)
+                        if draft.dueIsWeek && draft.repeatFrequency == nil {
+                            DatePicker("Week of", selection: $draft.dueDate, displayedComponents: .date)
+                        } else {
+                            DatePicker("Date", selection: $draft.dueDate, displayedComponents: .date)
+                            Toggle("Time", isOn: $draft.hasDueTime.animation())
+                            if draft.hasDueTime {
+                                DatePicker("Time", selection: $draft.dueDate, displayedComponents: .hourAndMinute)
+                            }
+                        }
+                        ReminderPicker(minutes: $draft.reminderOffsetMinutes,
+                                       hasDueTime: draft.hasDueTime && !draft.isWeekDue)
+                    }
+                } header: {
+                    Text("Due")
+                } footer: {
+                    if draft.hasDueDate && draft.isWeekDue {
+                        Text(draft.weekFooter)
                     }
                 }
 
-                RepeatEditorSection(draft: $draft)
+                if !draft.isWeekDue {
+                    RepeatEditorSection(draft: $draft)
+                }
 
                 Section("Category") {
                     Picker("Category", selection: $draft.categoryID) {
@@ -208,6 +229,8 @@ struct TaskDraft {
     var hasDueDate = false
     var dueDate = Calendar.current.startOfDay(for: Date())
     var hasDueTime = false
+    /// Due sometime in the week containing `dueDate` (one-off tasks only).
+    var dueIsWeek = false
     var reminderOffsetMinutes: Int?
     var categoryID: UUID?
     var link: TaskLinkChoice = .none
@@ -234,6 +257,18 @@ struct TaskDraft {
         )
     }
 
+    var isWeekDue: Bool { dueIsWeek && repeatFrequency == nil }
+
+    /// "Due by Sunday, Jan 3. Shows under This week all week."
+    var weekFooter: String {
+        let calendar = DateContext.trackerCalendar
+        let first = WeekDue.firstDay(forLastDay: WeekDue.lastDay(ofWeekContaining: dueDate, calendar: calendar),
+                                     calendar: calendar)
+        let last = WeekDue.lastDay(ofWeekContaining: dueDate, calendar: calendar)
+        let style = Date.FormatStyle().month(.abbreviated).day()
+        return "\(first.formatted(style)) – \(last.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())). It stays under This week until then, and is overdue after."
+    }
+
     var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     init() {}
@@ -245,6 +280,7 @@ struct TaskDraft {
         hasDueDate = task.dueDate != nil
         dueDate = task.dueDate ?? Calendar.current.startOfDay(for: Date())
         hasDueTime = task.hasDueTime
+        dueIsWeek = task.dueIsWeek
         reminderOffsetMinutes = task.reminderOffsetMinutes
         categoryID = task.category?.id
         if let milestone = task.milestone {
@@ -275,7 +311,13 @@ struct TaskDraft {
         task.title = trimmedTitle
         task.notes = notes
         task.priority = priority
-        if hasDueDate {
+        if hasDueDate && isWeekDue {
+            task.dueDate = WeekDue.lastDay(ofWeekContaining: dueDate, calendar: DateContext.trackerCalendar)
+            task.hasDueTime = false
+            task.dueIsWeek = true
+            task.reminderOffsetMinutes = reminderOffsetMinutes.map { $0 >= 1_440 ? 1_440 : 0 }
+        } else if hasDueDate {
+            task.dueIsWeek = false
             task.dueDate = hasDueTime ? dueDate : Calendar.current.startOfDay(for: dueDate)
             task.hasDueTime = hasDueTime
             let choices = hasDueTime ? ReminderChoice.timed : ReminderChoice.allDay
@@ -285,6 +327,7 @@ struct TaskDraft {
         } else {
             task.dueDate = nil
             task.hasDueTime = false
+            task.dueIsWeek = false
             task.reminderOffsetMinutes = nil
         }
         task.category = categories.first { $0.id == categoryID }
