@@ -158,13 +158,15 @@ struct JSONDocument: FileDocument {
 enum BackupSelfTest {
     static func run(from context: ModelContext) -> String {
         do {
-            let first = BackupService.makeExport(from: context, now: Date(timeIntervalSince1970: 0))
-            let data = try ExportCodec.encode(first)
-            let decoded = try ExportCodec.decode(data)
+            // Compare the files as written (times to the millisecond).
+            let first = try ExportCodec.decode(ExportCodec.encode(
+                BackupService.makeExport(from: context, now: Date(timeIntervalSince1970: 0))))
+            let decoded = first
             let fresh = try ModelContainer(for: AppStore.schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
             let freshContext = ModelContext(fresh)
             try BackupService.apply(ImportPlan.make(decoded, existing: ExistingIDs()), to: freshContext)
-            let second = BackupService.makeExport(from: freshContext, now: Date(timeIntervalSince1970: 0))
+            let second = try ExportCodec.decode(ExportCodec.encode(
+                BackupService.makeExport(from: freshContext, now: Date(timeIntervalSince1970: 0))))
             guard first == second else {
                 var differences: [String] = []
                 if first.categories != second.categories { differences.append("categories") }
@@ -172,16 +174,31 @@ enum BackupSelfTest {
                 if first.milestones != second.milestones { differences.append("milestones") }
                 if first.tasks != second.tasks {
                     let changed = zip(first.tasks ?? [], second.tasks ?? []).first { $0 != $1 }
-                    differences.append("tasks (\(changed.map { "\($0.0.title)" } ?? "count"))")
+                    differences.append("tasks (\(changed.map { describe($0.0, $0.1) } ?? "count"))")
                 }
                 if first.progressEntries != second.progressEntries { differences.append("logged values") }
-                if first.timeEntries != second.timeEntries { differences.append("time") }
-                if first.notes != second.notes { differences.append("notes") }
+                if first.timeEntries != second.timeEntries {
+                    let changed = zip(first.timeEntries ?? [], second.timeEntries ?? []).first { $0 != $1 }
+                    differences.append("time (\(changed.map { "\($0.0) vs \($0.1)" } ?? "count \(first.timeEntries?.count ?? 0) vs \(second.timeEntries?.count ?? 0)"))")
+                }
+                if first.notes != second.notes {
+                    let changed = zip(first.notes ?? [], second.notes ?? []).first { $0 != $1 }
+                    differences.append("notes (\(changed.map { "\($0.0.createdAt as Any)/\($0.0.updatedAt as Any)/\($0.0.pinnedAt as Any) vs \($0.1.createdAt as Any)/\($0.1.updatedAt as Any)/\($0.1.pinnedAt as Any) rich \($0.0.richText == $0.1.richText)" } ?? "count"))")
+                }
                 return "Backup check failed: \(differences.joined(separator: ", "))"
             }
             return "Backup check passed: \(first.itemCount) items"
         } catch {
             return "Backup check failed: \(error)"
         }
+    }
+
+    /// Which fields of a task differ.
+    private static func describe(_ a: TaskRecord, _ b: TaskRecord) -> String {
+        let mirrorA = Mirror(reflecting: a).children
+        let mirrorB = Mirror(reflecting: b).children
+        let fields = zip(mirrorA, mirrorB).filter { "\($0.value)" != "\($1.value)" }
+            .map { "\($0.0.label ?? "?"): \($0.0.value) vs \($0.1.value)" }
+        return a.title + " — " + fields.joined(separator: "; ")
     }
 }

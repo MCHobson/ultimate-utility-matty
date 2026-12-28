@@ -31,6 +31,11 @@ import TrackerCore
         #expect(try ExportCodec.decode(data) == sample)
         let text = String(decoding: data, as: UTF8.self)
         #expect(text.contains("\"format\" : \"utility-export\""))
+        // Times keep their milliseconds.
+        var precise = sample
+        precise.exportedAt = Date(timeIntervalSince1970: 1_800_000_000.123)
+        let back = try ExportCodec.decode(ExportCodec.encode(precise))
+        #expect(abs((back.exportedAt?.timeIntervalSince1970 ?? 0) - 1_800_000_000.123) < 0.0005)
     }
 
     @Test func handWrittenFileWithDayDatesAndNoIDs() throws {
