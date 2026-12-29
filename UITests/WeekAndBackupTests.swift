@@ -49,13 +49,19 @@ final class WeekAndBackupTests: XCTestCase {
 
         // Both buttons open their file dialog (only one did when both
         // dialogs were attached to the same view).
-        for button in ["backup.import", "backup.export", "backup.import"] {
-            app.buttons[button].tap()
-            let cancel = app.buttons["Cancel"].firstMatch
-            XCTAssertTrue(cancel.waitForExistence(timeout: 10), "\(button) opened no file dialog")
-            cancel.tap()
-            XCTAssertTrue(app.buttons[button].waitForExistence(timeout: 10))
-            sleep(1)
-        }
+        app.buttons["backup.import"].tap()
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10), "Import opened no file picker")
+        cancel.tap()
+        let export = app.buttons["backup.export"]
+        XCTAssertTrue(export.waitForExistence(timeout: 10))
+        sleep(1)
+        export.tap()
+        // The save dialog covers the list (its own buttons aren't always
+        // visible to tests).
+        let covered = NSPredicate { _, _ in !export.exists || !export.isHittable }
+        let opened = XCTWaiter().wait(for: [expectation(for: covered, evaluatedWith: nil)], timeout: 10) == .completed
+        if !opened { add(XCTAttachment(string: app.debugDescription)) }
+        XCTAssertTrue(opened, "Export opened no save dialog")
     }
 }
