@@ -41,7 +41,7 @@ struct BackupSection: View {
         } header: {
             Text("Backup")
         } footer: {
-            Text("Exports tasks, goals, milestones, habits' history, logged values, time and notes as a JSON file you can save in Files. Importing adds what's new and updates items already here; it never deletes anything. Sample data isn't exported.")
+            Text("Exports tasks, goals, milestones, habits' history, logged values, time, notes and Health data as a JSON file you can save in Files. Importing adds what's new and updates items already here; it never deletes anything. Sample data isn't exported.")
         }
         .sheet(item: $plan) { plan in
             ImportPreviewView(plan: plan) {
@@ -183,6 +183,7 @@ enum BackupSelfTest {
                     let changed = zip(first.timeEntries ?? [], second.timeEntries ?? []).first { $0 != $1 }
                     differences.append("time (\(changed.map { "\($0.0) vs \($0.1)" } ?? "count \(first.timeEntries?.count ?? 0) vs \(second.timeEntries?.count ?? 0)"))")
                 }
+                if first.healthSamples != second.healthSamples { differences.append("Health values") }
                 if first.notes != second.notes {
                     let changed = zip(first.notes ?? [], second.notes ?? []).first { $0 != $1 }
                     differences.append("notes (\(changed.map { "\($0.0.createdAt as Any)/\($0.0.updatedAt as Any)/\($0.0.pinnedAt as Any) vs \($0.1.createdAt as Any)/\($0.1.updatedAt as Any)/\($0.1.pinnedAt as Any) rich \($0.0.richText == $0.1.richText)" } ?? "count"))")
@@ -239,7 +240,9 @@ enum BackupSelfTest {
         }
         if tasks.first(where: { $0.title == "Buy shoes" })?.completedAt == nil { problems.append("done task") }
         if tasks.first(where: { $0.title == "Sign up for a race" })?.completedAt != nil { problems.append("open task") }
-        if notes.count != 2 { problems.append("\(notes.count) notes") }
+        if !notes.isEmpty { problems.append("notes: \(notes.joined(separator: "; "))") }
+        if parent?.category?.name != "Running" { problems.append("goal category") }
+        if parent?.milestones?.first?.notes != "First milestone" { problems.append("milestone notes") }
         return problems.isEmpty ? "hand-written file OK" : "hand-written file failed: " + problems.joined(separator: ", ")
     }
 

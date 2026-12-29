@@ -39,6 +39,7 @@ struct GoalLinkRow: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(goal.title)
+        .accessibilityHint(goal.category?.name ?? "")
         .accessibilityValue("\(GoalSummaryText.percent(progress)), "
             + GoalSummaryText.summary(measurement: goal.measurement, progress: progress, unit: goal.unit,
                                       frequencyPeriod: goal.frequencyPeriod))
@@ -48,6 +49,9 @@ struct GoalLinkRow: View {
     private func rowContent(progress: GoalProgress, pace: GoalPace) -> some View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
+                    if let category = goal.category {
+                        Circle().fill(category.color).frame(width: 9, height: 9)
+                    }
                     Text(goal.title).font(.body.weight(.medium))
                     if goal.status != .active {
                         Text(goal.status.rawValue.capitalized)

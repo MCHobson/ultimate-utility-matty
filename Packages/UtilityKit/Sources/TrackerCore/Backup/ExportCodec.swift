@@ -96,7 +96,8 @@ public enum ExportCodec {
 extension ExportFile {
     public var itemCount: Int {
         let counts: [Int] = [categories?.count ?? 0, goals?.count ?? 0, milestones?.count ?? 0, tasks?.count ?? 0,
-                             progressEntries?.count ?? 0, timeEntries?.count ?? 0, notes?.count ?? 0]
+                             progressEntries?.count ?? 0, timeEntries?.count ?? 0, notes?.count ?? 0,
+                             healthSamples?.count ?? 0]
         return counts.reduce(0, +)
     }
 
@@ -118,6 +119,7 @@ extension ExportFile {
         file.progressEntries = progressEntries?.map { var r = $0; r.id = r.id ?? make(); return r }
         file.timeEntries = timeEntries?.map { var r = $0; r.id = r.id ?? make(); return r }
         file.notes = notes?.map { var r = $0; r.id = r.id ?? make(); return r }
+        file.healthSamples = healthSamples?.map { var r = $0; r.id = r.id ?? make(); return r }
         return file
     }
 }
@@ -131,9 +133,12 @@ public struct ExistingIDs: Sendable {
     public var progressEntries: Set<UUID>
     public var timeEntries: Set<UUID>
     public var notes: Set<UUID>
+    public var healthSamples: Set<UUID>
 
     public init(categories: Set<UUID> = [], goals: Set<UUID> = [], milestones: Set<UUID> = [], tasks: Set<UUID> = [],
-                progressEntries: Set<UUID> = [], timeEntries: Set<UUID> = [], notes: Set<UUID> = []) {
+                progressEntries: Set<UUID> = [], timeEntries: Set<UUID> = [], notes: Set<UUID> = [],
+                healthSamples: Set<UUID> = []) {
+        self.healthSamples = healthSamples
         self.categories = categories; self.goals = goals; self.milestones = milestones; self.tasks = tasks
         self.progressEntries = progressEntries; self.timeEntries = timeEntries; self.notes = notes
     }
@@ -204,6 +209,14 @@ public struct ImportPlan: Equatable, Sendable {
                 goal.parentMilestoneID = nil
                 warnings.append("Goal “\(goal.title)”: milestone not found, so it's added on its own.")
             }
+            if let id = goal.categoryID, !categoryIDs.contains(id) {
+                goal.categoryID = nil
+                warnings.append("Goal “\(goal.title)”: category not found, so it has none.")
+            }
+            if let metric = goal.healthMetric, HealthMetric(rawValue: metric) == nil {
+                goal.healthMetric = nil
+                warnings.append("Goal “\(goal.title)”: “\(metric)” isn't a Health metric, so it isn't tracked from Health.")
+            }
             return goal
         }
         file.tasks = file.tasks?.map { task in
@@ -238,6 +251,16 @@ public struct ImportPlan: Equatable, Sendable {
             return owned
         }
 
+        var unknownMetrics = Set<String>()
+        file.healthSamples = file.healthSamples?.filter { sample in
+            if HealthMetric(rawValue: sample.metric) != nil { return true }
+            unknownMetrics.insert(sample.metric)
+            return false
+        }
+        for metric in unknownMetrics.sorted() {
+            warnings.append("Health values for “\(metric)” skipped: not a metric the app knows (\(HealthMetric.allCases.map(\.rawValue).joined(separator: ", "))).")
+        }
+
         func count<T>(_ items: [T]?, _ known: Set<UUID>, _ id: (T) -> UUID?) -> Count {
             var count = Count()
             for item in items ?? [] {
@@ -253,6 +276,7 @@ public struct ImportPlan: Equatable, Sendable {
             ("logged value", count(file.progressEntries, existing.progressEntries) { $0.id }),
             ("time entry", count(file.timeEntries, existing.timeEntries) { $0.id }),
             ("note", count(file.notes, existing.notes) { $0.id }),
+            ("Health value", count(file.healthSamples, existing.healthSamples) { $0.id }),
         ]
         return ImportPlan(file: file, warnings: warnings, rows: rows)
     }

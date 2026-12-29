@@ -25,13 +25,15 @@ enum BackupService {
                        measurement: goal.measurementRaw, targetValue: goal.targetValue, startValue: goal.startValue,
                        unit: goal.unit.nilIfEmpty, frequencyPeriod: goal.frequencyPeriodRaw, startDate: goal.startDate,
                        dueDate: goal.dueDate, status: goal.statusRaw, createdAt: goal.createdAt,
-                       parentGoalID: goal.parentGoal?.id, parentMilestoneID: goal.parentMilestone?.id)
+                       parentGoalID: goal.parentGoal?.id, parentMilestoneID: goal.parentMilestone?.id,
+                       categoryID: goal.category?.id, milestoneGrace: goal.milestoneGrace,
+                       healthMetric: goal.healthMetricRaw)
         }
 
         let milestones = goals.flatMap { $0.milestones ?? [] }
             .sorted { ($0.goal?.id.uuidString ?? "", $0.order, $0.id.uuidString) < ($1.goal?.id.uuidString ?? "", $1.order, $1.id.uuidString) }
             .map { m in
-                MilestoneRecord(id: m.id, goalID: m.goal?.id, title: m.title, dueDate: m.dueDate,
+                MilestoneRecord(id: m.id, goalID: m.goal?.id, title: m.title, notes: m.notes.nilIfEmpty, dueDate: m.dueDate,
                                 completedAt: m.completedAt, autoComplete: m.autoComplete, weight: m.weight,
                                 order: m.order, checkpointValue: m.checkpointValue)
             }
@@ -73,8 +75,13 @@ enum BackupService {
             .map { NoteRecord(id: $0.id, text: $0.plainText, richText: $0.richText, createdAt: $0.createdAt,
                               updatedAt: $0.updatedAt, pinnedAt: $0.pinnedAt) }
 
+        let health = all(HealthSample.self).filter { !$0.isSample }
+            .sorted { ($0.metricRaw, $0.day) < ($1.metricRaw, $1.day) }
+            .map { HealthSampleRecord(id: $0.id, metric: $0.metricRaw, date: $0.date, value: $0.value) }
+
         return ExportFile(exportedAt: now, categories: categories, goals: goalRecords, milestones: milestones,
-                          tasks: taskRecords, progressEntries: entries, timeEntries: times, notes: notes)
+                          tasks: taskRecords, progressEntries: entries, timeEntries: times, notes: notes,
+                          healthSamples: health)
     }
 
     private static func earliest<T>(_ date: KeyPath<T, Date>, _ id: KeyPath<T, UUID>) -> (T, T) -> Bool {
@@ -90,7 +97,7 @@ enum BackupService {
         return ExistingIDs(categories: ids(TaskCategory.self) { $0.id }, goals: ids(Goal.self) { $0.id },
                            milestones: ids(Milestone.self) { $0.id }, tasks: ids(TaskItem.self) { $0.id },
                            progressEntries: ids(ProgressEntry.self) { $0.id }, timeEntries: ids(TimeEntry.self) { $0.id },
-                           notes: ids(Note.self) { $0.id })
+                           notes: ids(Note.self) { $0.id }, healthSamples: ids(HealthSample.self) { $0.id })
     }
 
     static func apply(_ plan: ImportPlan, to context: ModelContext) throws {
@@ -141,6 +148,9 @@ enum BackupService {
             if let v = r.dueDate { goal.dueDate = v }
             if let v = r.status.flatMap(GoalStatus.init(rawValue:)) { goal.status = v }
             if let v = r.createdAt { goal.createdAt = v }
+            if let v = r.milestoneGrace { goal.milestoneGrace = max(v, 0) }
+            if let v = r.healthMetric { goal.healthMetricRaw = HealthMetric(rawValue: v) == nil ? nil : v }
+            if let category = r.categoryID.flatMap({ categories[$0] }) { goal.category = category }
             goals[id] = goal
         }
 
@@ -156,6 +166,7 @@ enum BackupService {
             }()
             milestone.title = r.title
             milestone.goal = goal
+            if let v = r.notes { milestone.notes = v }
             if let v = r.dueDate { milestone.dueDate = v }
             if let v = r.completedAt { milestone.completedAt = v }
             if let v = r.autoComplete { milestone.autoComplete = v }
@@ -300,6 +311,14 @@ enum BackupService {
             if let v = r.createdAt { note.createdAt = v }
             note.updatedAt = r.updatedAt ?? note.updatedAt
             note.pinnedAt = r.pinnedAt ?? note.pinnedAt
+        }
+
+        // Health values: matched by metric and day, like Shortcuts sends them.
+        let healthByMetric = Dictionary(grouping: file.healthSamples ?? [], by: \.metric)
+        for (raw, records) in healthByMetric {
+            guard let metric = HealthMetric(rawValue: raw) else { continue }
+            let points = records.map { HealthPoint(date: $0.date, value: $0.value) }
+            try HealthStore.save(points, metric: metric, in: context, keepingIDs: records.compactMap(\.id))
         }
 
         try context.save()

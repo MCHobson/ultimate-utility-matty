@@ -144,9 +144,10 @@ import TrackerCore
         #expect(tasks[0].recurrence?.timesPerPeriod == 3)
         #expect(tasks[1].completedAt == now)
         #expect(tasks[2].completedAt == nil)
-        #expect(notes.contains { $0.contains("goals don't have categories") })
-        #expect(notes.contains { $0.contains("milestones don't have notes") })
-        #expect(notes.count == 2, "\(notes)")
+        // Goal categories and milestone notes are kept now.
+        #expect(notes.isEmpty, "\(notes)")
+        #expect(goals[0].categoryID == decoded.categories?.first?.id)
+        #expect(decoded.milestones?.first?.notes == "First milestone")
 
         let plan = ImportPlan.make(decoded, existing: ExistingIDs(), notes: notes)
         #expect(plan.summary == "1 category (1 new)\n2 goals (2 new)\n1 milestone (1 new)\n3 tasks (3 new)")
@@ -163,8 +164,9 @@ import TrackerCore
             categories: [CategoryRecord(id: id, name: "c", colorKey: "olive", order: 0)],
             goals: [GoalRecord(id: id, title: "g", notes: "n", horizon: "longTerm", measurement: "numeric", targetValue: 1,
                                startValue: 0, unit: "u", frequencyPeriod: "week", startDate: date, dueDate: date,
-                               status: "active", createdAt: date, parentGoalID: id, parentMilestoneID: id)],
-            milestones: [MilestoneRecord(id: id, goalID: id, title: "m", dueDate: date, completedAt: date, autoComplete: true,
+                               status: "active", createdAt: date, parentGoalID: id, parentMilestoneID: id,
+                               categoryID: id, milestoneGrace: 3, healthMetric: "weight")],
+            milestones: [MilestoneRecord(id: id, goalID: id, title: "m", notes: "n", dueDate: date, completedAt: date, autoComplete: true,
                                          weight: 1, order: 0, checkpointValue: 1)],
             tasks: [TaskRecord(id: id, title: "t", notes: "n", priority: 1, dueDate: date, hasDueTime: false, dueIsWeek: false,
                                reminderOffsetMinutes: 0, completedAt: date, createdAt: date, categoryID: id, goalID: id,
@@ -175,7 +177,8 @@ import TrackerCore
                                pauses: [PauseRecord(id: id, start: date, end: date)])],
             progressEntries: [ProgressEntryRecord(id: id, goalID: id, date: date, value: 1, note: "n")],
             timeEntries: [TimeEntryRecord(id: id, start: date, end: date, note: "n", taskID: id, goalID: id)],
-            notes: [NoteRecord(id: id, text: "x", richText: Data([1]), createdAt: date, updatedAt: date, pinnedAt: date)])
+            notes: [NoteRecord(id: id, text: "x", richText: Data([1]), createdAt: date, updatedAt: date, pinnedAt: date)],
+            healthSamples: [HealthSampleRecord(id: id, metric: "steps", date: date, value: 8000)])
         let (decoded, notes) = try ExportCodec.read(ExportCodec.encode(full))
         #expect(notes.isEmpty, "\(notes)")
         #expect(decoded == full)

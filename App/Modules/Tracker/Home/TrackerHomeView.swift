@@ -4,11 +4,11 @@ import TrackerCore
 
 /// Pages pushed from the Tracker tab (one level deep).
 enum TrackerPage: Hashable {
-    case habits, insights
+    case habits, insights, health
 }
 
 /// The Tracker tab: goals and tasks in one list, one add button for every
-/// type, and boxes at the bottom that open Habits and Insights.
+/// type, and boxes at the bottom that open Habits, Insights and Health.
 struct TrackerHomeView: View {
     let open: (TrackerPage) -> Void
 
@@ -16,6 +16,7 @@ struct TrackerHomeView: View {
     @Query(sort: \TaskItem.createdAt) private var tasks: [TaskItem]
     @Query(sort: \TaskCategory.order) private var categories: [TaskCategory]
     @Query(sort: \Goal.createdAt) private var goals: [Goal]
+    @Query(sort: \HealthSample.day, order: .reverse) private var healthSamples: [HealthSample]
 
     @State private var taskEditor: TaskEditorTarget?
     @State private var goalEditor: GoalEditorTarget?
@@ -28,7 +29,9 @@ struct TrackerHomeView: View {
     var body: some View {
         GoalGraphReader { graph in
             let dateContext = DateContext.current
-            let visibleGoals = goals.filter { showArchived || $0.status != .archived }
+            let visibleGoals = goals.filter {
+                (showArchived || $0.status != .archived) && (categoryFilter == nil || $0.category?.id == categoryFilter)
+            }
             let longTerm = visibleGoals.filter { $0.horizon == .longTerm }
             let standalone = visibleGoals.filter {
                 $0.horizon == .shortTerm && $0.parentGoal == nil && $0.parentMilestone == nil
@@ -101,6 +104,10 @@ struct TrackerHomeView: View {
                     }
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
+                    PageBox(title: "Health", systemImage: "heart.text.square", detail: healthDetail) { open(.health) }
+                        .accessibilityIdentifier("tracker.health")
+                        .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 0, trailing: 0))
+                        .listRowBackground(Color.clear)
                 }
             }
         }
@@ -193,6 +200,19 @@ struct TrackerHomeView: View {
 }
 
 /// A rectangle box that opens a page.
+extension TrackerHomeView {
+    /// "Weight 180.5 lbs · Steps 8,000", or how to start.
+    fileprivate var healthDetail: String {
+        var latest: [String: HealthSample] = [:]
+        for sample in healthSamples where latest[sample.metricRaw] == nil { latest[sample.metricRaw] = sample }
+        let shown = [HealthMetric.weight, .steps].compactMap { metric in
+            latest[metric.rawValue].map { "\(metric.title) \(metric.format($0.value))" }
+        }
+        if !shown.isEmpty { return shown.joined(separator: " · ") }
+        return latest.isEmpty ? "Send data from Shortcuts" : "\(latest.count) metrics"
+    }
+}
+
 private struct PageBox: View {
     let title: String
     let systemImage: String

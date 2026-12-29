@@ -32,13 +32,18 @@ struct MilestoneDetailView: View {
                                 .foregroundStyle(.secondary)
                         }
                         if let progress {
+                            let slipped = milestone.hasSlipped(in: graph)
                             ProgressView(value: progress.fraction)
                                 .tint(progress.isComplete ? .green : .blue)
                             Text(progress.isComplete
-                                 ? "Complete"
+                                 ? "Complete" + (slipped ? " · " + (milestone.checkpointText(in: graph) ?? "") : "")
                                  : "\(Int((progress.fraction * 100).rounded(.down)))% · \(milestone.checkpointText(in: graph) ?? MilestoneRow.contents(of: milestone))")
                                 .font(.caption)
-                                .foregroundStyle(progress.isComplete ? .green : .secondary)
+                                .foregroundStyle(slipped ? .orange : progress.isComplete ? .green : .secondary)
+                        }
+                        if !milestone.notes.isEmpty {
+                            Text(milestone.notes)
+                                .font(.callout)
                         }
                         if let dueDate = milestone.dueDate {
                             Text("Due \(dueDate.formatted(date: .abbreviated, time: .omitted))")
@@ -56,7 +61,7 @@ struct MilestoneDetailView: View {
                     ))
                 } footer: {
                     Text(milestone.checkpointValue != nil
-                         ? "Completes when a logged value reaches it, or mark it complete yourself."
+                         ? "Checks itself when the value reaches it and un-checks if the value goes back past it by more than the goal's grace (\(GoalSummaryText.formatted(milestone.goal?.milestoneGrace ?? 0, unit: milestone.goal?.unit ?? ""))). Marked complete by hand, it stays complete."
                          : milestone.autoComplete
                          ? "Completes automatically when everything below is done, or mark it complete yourself."
                          : "Mark it complete yourself when you reach it.")

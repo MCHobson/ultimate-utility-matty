@@ -28,6 +28,7 @@ struct GoalEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Goal.createdAt) private var allGoals: [Goal]
     @Query private var allMilestones: [Milestone]
+    @Query(sort: \TaskCategory.order) private var categories: [TaskCategory]
 
     @State private var draft: GoalDraft
     @State private var confirmingDelete = false
@@ -64,6 +65,13 @@ struct GoalEditorView: View {
                         .accessibilityIdentifier("goal.title")
                     TextField("Notes", text: $draft.notes, axis: .vertical)
                         .lineLimit(2...6)
+                    Picker("Category", selection: $draft.categoryID) {
+                        Text("None").tag(UUID?.none)
+                        ForEach(categories) { category in
+                            Text(category.name).tag(UUID?.some(category.id))
+                        }
+                    }
+                    .accessibilityIdentifier("goal.category")
                 }
 
                 Section {
@@ -92,6 +100,28 @@ struct GoalEditorView: View {
                     Text(measurementFooter)
                 }
 
+                if draft.measurement == .targetValue || draft.measurement == .numeric {
+                    Section {
+                        Picker("Track from Health", selection: $draft.healthMetric) {
+                            Text("Off").tag(HealthMetric?.none)
+                            ForEach(HealthMetric.allCases, id: \.self) { Text($0.title).tag(HealthMetric?.some($0)) }
+                        }
+                        .accessibilityIdentifier("goal.health")
+                        .onChange(of: draft.healthMetric) { _, metric in
+                            if let metric, draft.unit.isEmpty { draft.unit = metric.unit == "%" ? "%" : metric.unit }
+                        }
+                        NumberField("Milestone grace (\(draft.unit.isEmpty ? "units" : draft.unit))", text: $draft.graceText)
+                            .accessibilityIdentifier("goal.grace")
+                    } header: {
+                        Text("Data and milestones")
+                    } footer: {
+                        Text((draft.healthMetric == nil
+                              ? "Track from Health uses the values sent from Shortcuts instead of logging by hand. "
+                              : "Values come from Health → \(draft.healthMetric!.title); a value logged by hand on a day with Health data is replaced by it. ")
+                             + "Milestones are live: a reached one un-checks when the value goes back past it by more than the grace (e.g. 3 for 3 lbs of daily ups and downs).")
+                    }
+                }
+
                 Section("Dates") {
                     DatePicker("Start", selection: $draft.startDate, displayedComponents: .date)
                     Toggle("Due date", isOn: $draft.hasDueDate.animation())
@@ -113,6 +143,12 @@ struct GoalEditorView: View {
                         }
                     } footer: {
                         Text("Its progress rolls up into what it sits under.")
+                    }
+                    .onChange(of: draft.parent) { _, parent in
+                        // A new short-term goal takes its parent's category.
+                        if existingGoal == nil, draft.categoryID == nil {
+                            draft.categoryID = parentCategory(parent)
+                        }
                     }
                 }
 
@@ -136,6 +172,9 @@ struct GoalEditorView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }.disabled(!draft.isValid)
                 }
+            }
+            .onAppear {
+                if existingGoal == nil, draft.categoryID == nil { draft.categoryID = parentCategory(draft.parent) }
             }
             .confirmationDialog("Delete this goal?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Delete goal", role: .destructive) { deleteGoal() }
@@ -182,6 +221,14 @@ struct GoalEditorView: View {
         }
     }
 
+    private func parentCategory(_ parent: GoalParentChoice) -> UUID? {
+        switch parent {
+        case .none: nil
+        case .goal(let id): allGoals.first { $0.id == id }?.category?.id
+        case .milestone(let id): allMilestones.first { $0.id == id }?.goal?.category?.id
+        }
+    }
+
     private func save() {
         let goal: Goal
         if let existingGoal {
@@ -190,7 +237,7 @@ struct GoalEditorView: View {
             goal = Goal(title: draft.trimmedTitle)
             modelContext.insert(goal)
         }
-        draft.apply(to: goal, goals: allGoals, milestones: allMilestones)
+        draft.apply(to: goal, goals: allGoals, milestones: allMilestones, categories: categories)
         dismiss()
     }
 
@@ -231,6 +278,9 @@ struct GoalDraft {
     var dueDate = Calendar.current.date(byAdding: .month, value: 3, to: Calendar.current.startOfDay(for: Date())) ?? Date()
     var status: GoalStatus = .active
     var parent: GoalParentChoice
+    var categoryID: UUID?
+    var healthMetric: HealthMetric?
+    var graceText = ""
 
     var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -254,6 +304,9 @@ struct GoalDraft {
         hasDueDate = goal.dueDate != nil
         dueDate = goal.dueDate ?? dueDate
         status = goal.status
+        categoryID = goal.category?.id
+        healthMetric = goal.healthMetric
+        graceText = goal.milestoneGrace > 0 ? Self.text(goal.milestoneGrace) : ""
         if let milestone = goal.parentMilestone {
             parent = .milestone(milestone.id)
         } else if let parentGoal = goal.parentGoal {
@@ -278,10 +331,15 @@ struct GoalDraft {
         }
         if !targetText.isEmpty && Self.number(targetText) == nil { return false }
         if !startText.isEmpty && Self.number(startText) == nil { return false }
+        if !graceText.isEmpty && (Self.number(graceText) ?? -1) < 0 { return false }
         return true
     }
 
-    func apply(to goal: Goal, goals: [Goal], milestones: [Milestone]) {
+    func apply(to goal: Goal, goals: [Goal], milestones: [Milestone], categories: [TaskCategory] = []) {
+        goal.category = categoryID.flatMap { id in categories.first { $0.id == id } }
+        let valued = measurement == .targetValue || measurement == .numeric
+        goal.healthMetric = valued ? healthMetric : nil
+        goal.milestoneGrace = valued ? max(Self.number(graceText) ?? 0, 0) : 0
         goal.title = trimmedTitle
         goal.notes = notes
         goal.horizon = horizon

@@ -100,7 +100,11 @@ enum DemoData {
         // The user's example: lose 30 lbs with a milestone every 5 lbs that
         // completes itself from weigh-ins, plus the habits that drive it.
         let weight = goal("Lose 30 lbs", .longTerm, .targetValue, target: 185, start: 215, unit: "lbs", startDay: -90, dueDay: 270)
-        for (offset, value) in [(-80, 212.0), (-60, 209), (-40, 206), (-25, 204), (-10, 206), (-3, 203)] {
+        // Down to 204, then back up a little: within the 3 lb grace, so
+        // "Reach 205" stays checked and shows "now 1.5 lbs over".
+        weight.milestoneGrace = 3
+        weight.category = health
+        for (offset, value) in [(-80, 212.0), (-60, 209), (-40, 206), (-25, 204), (-10, 203), (-3, 206.5)] {
             let entry = ProgressEntry(value: value, date: day(offset))
             context.insert(entry)
             entry.goal = weight
@@ -108,6 +112,7 @@ enum DemoData {
         for (index, value) in [210.0, 205, 200, 195, 190, 185].enumerated() {
             let checkpoint = milestone("Reach \(Int(value)) lbs", of: weight, order: index)
             checkpoint.checkpointValue = value
+            checkpoint.notes = "\(Int(215 - value)) lbs down in total."
         }
         let nutrition = goal("Improve nutritional habits", .shortTerm, .taskBased, startDay: -30, dueDay: 60)
         nutrition.parentGoal = weight
@@ -228,9 +233,31 @@ enum DemoData {
         }
 
         seedNotes(into: context, now: now)
+        seedHealth(into: context, today: today, calendar: calendar)
     }
 
     /// Notes with headings, bold text, bullets and a checklist.
+    /// A couple of weeks of Health data, as if sent from Shortcuts. Metrics
+    /// that already have data (the user's own) are left alone.
+    @MainActor
+    static func seedHealth(into context: ModelContext, today: Date, calendar: Calendar) {
+        let existing = Set(((try? context.fetch(FetchDescriptor<HealthSample>())) ?? []).map(\.metricRaw))
+        let series: [(HealthMetric, [Double])] = [
+            (.weight, [207.4, 207.0, 206.8, 207.2, 206.5, 206.1, 206.6, 205.9, 206.3, 205.8, 205.4, 205.9, 205.2, 204.8]),
+            (.steps, [8000, 11500, 6200, 13400, 9100, 4700, 10800, 7500]),
+            (.activeEnergy, [520, 430, 610, 380, 700, 455, 590]),
+            (.protein, [95.0, 110.5, 80.0, 125.0, 102.5, 88.0, 130.0]),
+            (.bloodOxygen, [97.0, 96.5, 98.0, 97.5, 98.0, 97.0, 96.5]),
+        ]
+        for (metric, values) in series where !existing.contains(metric.rawValue) {
+            for (index, value) in values.enumerated() {
+                let offset = index - (values.count - 1)
+                let day = calendar.date(byAdding: .day, value: offset, to: today) ?? today
+                context.insert(HealthSample(metric: metric.rawValue, day: day, date: day, value: value))
+            }
+        }
+    }
+
     static func seedNotes(into context: ModelContext, now: Date) {
         func note(_ lines: [NoteRichText.Line], hoursAgo: Double, pinned: Bool = false) {
             let text = NoteRichText.make(lines)

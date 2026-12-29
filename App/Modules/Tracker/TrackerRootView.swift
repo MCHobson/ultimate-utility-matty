@@ -11,7 +11,7 @@ enum TrackerTab: String, CaseIterable, Identifiable {
     /// `-screen` launch values; the old tab names open where they live now.
     init(screen: String?) {
         switch screen {
-        case "tracker", "tasks", "goals", "habits", "insights": self = .tracker
+        case "tracker", "tasks", "goals", "habits", "insights", "health": self = .tracker
         case "notes": self = .notes
         case "tbd1": self = .tbd1
         case "tbd2": self = .tbd2
@@ -50,6 +50,7 @@ struct TrackerRootView: View {
         switch screen {
         case "habits": _trackerPath = State(initialValue: [.habits])
         case "insights": _trackerPath = State(initialValue: [.insights])
+        case "health": _trackerPath = State(initialValue: [.health])
         default: _trackerPath = State(initialValue: [])
         }
     }
@@ -98,6 +99,7 @@ struct TrackerRootView: View {
                         switch page {
                         case .habits: HabitsView().navigationTitle("Habits")
                         case .insights: InsightsView().navigationTitle("Insights")
+                        case .health: HealthView().navigationTitle("Health")
                         }
                     }
             }

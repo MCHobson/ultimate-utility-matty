@@ -71,8 +71,9 @@ final class GoalFlowTests: XCTestCase {
         XCTAssertTrue(taskRow.waitForExistence(timeout: 10))
     }
 
-    /// Weight milestones complete themselves from weigh-ins (demo: 215 → 203
-    /// so far, so 210 and 205 are reached), and a new one is named from its value.
+    /// Weight milestones complete themselves from weigh-ins (demo: 215 → 203,
+    /// then 206.5, within the 3 lb grace, so 210 and 205 stay reached), and a
+    /// new one is named from its value.
     @MainActor
     func testValueMilestones() {
         let app = XCUIApplication()
@@ -90,6 +91,11 @@ final class GoalFlowTests: XCTestCase {
         let reached = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reach 210 lbs")).firstMatch
         for _ in 0..<4 where !(reached.exists && reached.isHittable) { app.swipeUp() }
         XCTAssertTrue(reached.label.contains("Reached"), "row: \(reached.label)")
+        // Back up to 206.5 after reaching 203: within the 3 lb grace, so 205
+        // stays checked and says how far over.
+        let slipped = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reach 205 lbs")).firstMatch
+        XCTAssertTrue(slipped.label.contains("now 1.5 lbs over"), "row: \(slipped.label)")
+        XCTAssertTrue(slipped.label.contains("10 lbs down in total"), "milestone notes show: \(slipped.label)")
 
         let add = app.buttons["goal.addMilestone"]
         for _ in 0..<4 where !(add.exists && add.isHittable) { app.swipeUp() }

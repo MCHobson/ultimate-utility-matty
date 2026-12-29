@@ -28,6 +28,13 @@ final class ScreenshotTour: XCTestCase {
                     app.terminate()
                     app = launch(screen: screen, appearance: appearance)
                     captureGoalScreens(app, appearance: appearance)
+                    app.terminate()
+                    app = launch(screen: "health", appearance: appearance)
+                    XCTAssertTrue(app.navigationBars["Health"].waitForExistence(timeout: 10))
+                    capture(app, "health-\(appearance)")
+                    app.buttons["health.weight"].tap()
+                    XCTAssertTrue(app.navigationBars["Weight"].waitForExistence(timeout: 5))
+                    capture(app, "healthweight-\(appearance)")
                 }
                 if screen == "habits" {
                     captureHabitScreens(app, appearance: appearance)
@@ -115,6 +122,11 @@ final class ScreenshotTour: XCTestCase {
         capture(app, "weightgoal-\(appearance)")
         app.swipeUp()
         capture(app, "weightgoal2-\(appearance)")
+        app.navigationBars["Lose 30 lbs"].buttons["Edit"].tap()
+        XCTAssertTrue(app.navigationBars["Edit goal"].waitForExistence(timeout: 5))
+        app.swipeUp()
+        capture(app, "goaleditor-\(appearance)")
+        app.navigationBars["Edit goal"].buttons["Cancel"].tap()
     }
 
     @MainActor

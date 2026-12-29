@@ -26,6 +26,9 @@ public struct GoalSnapshot: Identifiable, Hashable, Sendable {
     /// Short-term goals only: the long-term goal *or* milestone they sit under.
     public var parentGoalID: UUID?
     public var parentMilestoneID: UUID?
+    /// Value milestones are live: they un-check when the value moves back
+    /// past them by more than this (in the goal's unit; 0 = right away).
+    public var milestoneGrace: Double
 
     public init(
         id: UUID = UUID(),
@@ -39,10 +42,12 @@ public struct GoalSnapshot: Identifiable, Hashable, Sendable {
         dueDate: Date? = nil,
         status: GoalStatus = .active,
         parentGoalID: UUID? = nil,
-        parentMilestoneID: UUID? = nil
+        parentMilestoneID: UUID? = nil,
+        milestoneGrace: Double = 0
     ) {
         self.id = id
         self.title = title
+        self.milestoneGrace = max(0, milestoneGrace)
         self.horizon = horizon
         self.measurement = measurement
         self.targetValue = targetValue

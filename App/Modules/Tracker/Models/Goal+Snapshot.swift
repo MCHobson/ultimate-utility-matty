@@ -47,8 +47,14 @@ extension Goal {
             dueDate: dueDate,
             status: status,
             parentGoalID: parentGoal?.id,
-            parentMilestoneID: parentMilestone?.id
+            parentMilestoneID: parentMilestone?.id,
+            milestoneGrace: milestoneGrace
         )
+    }
+
+    var healthMetric: HealthMetric? {
+        get { healthMetricRaw.flatMap(HealthMetric.init(rawValue:)) }
+        set { healthMetricRaw = newValue?.rawValue }
     }
 }
 
@@ -61,16 +67,28 @@ extension Milestone {
         goal?.measurement == .targetValue || goal?.measurement == .numeric
     }
 
-    /// "Reached Nov 17", or "6 lbs to go" (nil for a plain milestone).
+    func checkpointStatus(in graph: GoalGraph) -> ProgressEngine.Checkpoint? {
+        guard let goal, let snapshot, let graphGoal = graph.goals[goal.id] else { return nil }
+        return ProgressEngine.checkpoint(of: snapshot, goal: graphGoal, entries: graph.entries(of: goal.id))
+    }
+
+    /// "Reached Nov 17", "Reached Nov 17 · now 2 lbs over", or "6 lbs to go"
+    /// (nil for a plain milestone).
     func checkpointText(in graph: GoalGraph) -> String? {
-        guard let goal, let snapshot, let value = checkpointValue,
-              let status = ProgressEngine.checkpoint(of: snapshot, goal: goal.snapshot, entries: graph.entries(of: goal.id))
-        else { return nil }
+        guard let goal, let status = checkpointStatus(in: graph) else { return nil }
         if let reached = status.reachedAt {
-            return "Reached \(reached.formatted(date: .abbreviated, time: .omitted))"
+            var text = "Reached \(reached.formatted(date: .abbreviated, time: .omitted))"
+            if status.over > 0 {
+                text += " · now \(GoalSummaryText.formatted(status.over, unit: goal.unit)) \(status.goingDown ? "over" : "short")"
+            }
+            return text
         }
-        _ = value
         return "\(GoalSummaryText.formatted(status.remaining, unit: goal.unit)) to go"
+    }
+
+    /// Reached once but now on the wrong side (shown in orange).
+    func hasSlipped(in graph: GoalGraph) -> Bool {
+        (checkpointStatus(in: graph)?.over ?? 0) > 0
     }
 
     var snapshot: MilestoneSnapshot? {
@@ -110,14 +128,47 @@ struct GoalGraphBuilder {
     let tasks: [TaskItem]
     let entries: [ProgressEntry]
     let timeEntries: [TimeEntry]
+    var health: [HealthSample] = []
 
     func build() -> GoalGraph {
         GoalGraph(
             goals: goals.map(\.snapshot),
             milestones: milestones.compactMap(\.snapshot),
             tasks: tasks.map(\.snapshot),
-            entries: entries.compactMap(\.snapshot),
+            entries: manualEntries() + healthEntries(),
             timeEntries: timeEntries.map(\.snapshot)
         )
+    }
+
+    private func manualEntries() -> [ProgressEntrySnapshot] {
+        var shadowed = Set<UUID>()
+        for goal in goals where goal.healthMetric != nil {
+            shadowed.formUnion(Self.manualEntriesShadowed(for: goal, by: health))
+        }
+        return entries.filter { !shadowed.contains($0.id) }.compactMap(\.snapshot)
+    }
+
+    /// Goals tracked from Health get one entry per day of that metric. On a
+    /// day with Health data, an entry logged by hand is replaced by it.
+    private func healthEntries() -> [ProgressEntrySnapshot] {
+        let linked = goals.filter { $0.healthMetric != nil }
+        guard !linked.isEmpty else { return [] }
+        let byMetric = Dictionary(grouping: health, by: \.metricRaw)
+        return linked.flatMap { goal -> [ProgressEntrySnapshot] in
+            let samples = byMetric[goal.healthMetricRaw ?? ""] ?? []
+            // A running-total goal counts from its start; a value goal uses
+            // the latest reading, however old.
+            let counted = goal.measurement == .numeric
+                ? samples.filter { $0.date >= Calendar.current.startOfDay(for: goal.startDate) }
+                : samples
+            return counted.map { ProgressEntrySnapshot(id: $0.id, goalID: goal.id, date: $0.date, value: $0.value) }
+        }
+    }
+
+    /// Hand-logged entries hidden by Health data on the same day.
+    static func manualEntriesShadowed(for goal: Goal, by health: [HealthSample]) -> Set<UUID> {
+        guard let metric = goal.healthMetricRaw else { return [] }
+        let days = Set(health.filter { $0.metricRaw == metric }.map(\.day))
+        return Set((goal.entries ?? []).filter { days.contains(Calendar.current.startOfDay(for: $0.date)) }.map(\.id))
     }
 }

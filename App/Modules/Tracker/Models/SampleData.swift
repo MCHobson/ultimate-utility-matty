@@ -25,6 +25,8 @@ enum SampleData {
                 category.isSample = true
             } else if let note = model as? Note {
                 note.isSample = true
+            } else if let sample = model as? HealthSample {
+                sample.isSample = true
             }
         }
         // The demo has a timer running; it mustn't run alongside the user's own.
@@ -50,6 +52,9 @@ enum SampleData {
         }
         for note in (try? context.fetch(FetchDescriptor<Note>(predicate: #Predicate { $0.isSample }))) ?? [] {
             context.delete(note)
+        }
+        for sample in (try? context.fetch(FetchDescriptor<HealthSample>(predicate: #Predicate { $0.isSample }))) ?? [] {
+            context.delete(sample)
         }
         try? context.save()
     }

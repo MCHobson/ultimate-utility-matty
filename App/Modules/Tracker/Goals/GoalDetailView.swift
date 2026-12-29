@@ -78,7 +78,8 @@ struct GoalDetailView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Text("\(goal.horizon.title) · \(goal.measurement.title)")
+            Text(([goal.horizon.title, goal.measurement.title, goal.category?.name]
+                  + [goal.healthMetric.map { "from Health: \($0.title)" }]).compactMap { $0 }.joined(separator: " · "))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             GoalProgressSummary(goal: goal, progress: progress, pace: pace)
@@ -115,6 +116,9 @@ struct GoalDetailView: View {
     private var entriesSection: some View {
         let entries = (goal.entries ?? []).sorted { $0.date > $1.date }
         return Section {
+            if let metric = goal.healthMetric {
+                HealthLogRows(metric: metric, unit: goal.unit)
+            }
             Button(goal.measurement == .numeric ? "Log amount" : "Log current value", systemImage: "plus.circle") {
                 loggingEntry = true
             }
@@ -135,6 +139,10 @@ struct GoalDetailView: View {
             }
         } header: {
             Text("Log")
+        } footer: {
+            if let metric = goal.healthMetric {
+                Text("Values come from Health → \(metric.title), sent from Shortcuts. A value you log here counts on days without Health data.")
+            }
         }
     }
 
@@ -250,18 +258,26 @@ struct MilestoneRow: View {
     var body: some View {
         let progress = milestone.snapshot.map { ProgressEngine.progress(of: $0, in: graph, context: dateContext) }
         HStack(spacing: 12) {
-            Image(systemName: progress?.isComplete == true ? "checkmark.circle.fill" : "flag")
-                .foregroundStyle(progress?.isComplete == true ? Color.green : Color.secondary)
+            let slipped = milestone.hasSlipped(in: graph)
+            Image(systemName: progress?.isComplete == true ? "checkmark.circle.fill" : slipped ? "exclamationmark.circle" : "flag")
+                .foregroundStyle(progress?.isComplete == true ? (slipped ? Color.orange : Color.green) : slipped ? Color.orange : Color.secondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(milestone.title)
                 HStack(spacing: 8) {
                     Text(milestone.checkpointText(in: graph) ?? MilestoneRow.contents(of: milestone))
+                        .foregroundStyle(slipped ? Color.orange : Color.secondary)
                     if let dueDate = milestone.dueDate {
                         Text("Due \(dueDate.formatted(date: .abbreviated, time: .omitted))")
                     }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                if !milestone.notes.isEmpty {
+                    Text(milestone.notes)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
             }
             Spacer()
             if let progress {
@@ -271,5 +287,38 @@ struct MilestoneRow: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The latest Health values behind a goal that tracks a metric.
+private struct HealthLogRows: View {
+    let metric: HealthMetric
+    let unit: String
+    @Query private var samples: [HealthSample]
+
+    init(metric: HealthMetric, unit: String) {
+        self.metric = metric
+        self.unit = unit
+        let raw = metric.rawValue
+        var descriptor = FetchDescriptor<HealthSample>(predicate: #Predicate { $0.metricRaw == raw },
+                                                       sortBy: [SortDescriptor(\.day, order: .reverse)])
+        descriptor.fetchLimit = 10
+        _samples = Query(descriptor)
+    }
+
+    var body: some View {
+        if samples.isEmpty {
+            Text("No \(metric.title.lowercased()) from Health yet")
+                .foregroundStyle(.secondary)
+        }
+        ForEach(samples) { sample in
+            HStack {
+                Label(HealthDayText.text(sample.day), systemImage: "heart.text.square")
+                Spacer()
+                Text(GoalSummaryText.formatted(sample.value, unit: unit.isEmpty ? metric.unit : unit))
+                    .monospacedDigit()
+            }
+            .accessibilityIdentifier("goal.healthValue")
+        }
     }
 }

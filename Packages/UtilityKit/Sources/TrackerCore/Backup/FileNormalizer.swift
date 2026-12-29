@@ -15,8 +15,9 @@ enum FileNormalizer {
     static let known: [String: [String]] = [
         "categories": ["id", "name", "colorKey", "order"],
         "goals": ["id", "title", "notes", "horizon", "measurement", "targetValue", "startValue", "unit",
-                  "frequencyPeriod", "startDate", "dueDate", "status", "createdAt", "parentGoalID", "parentMilestoneID"],
-        "milestones": ["id", "goalID", "title", "dueDate", "completedAt", "autoComplete", "weight", "order", "checkpointValue"],
+                  "frequencyPeriod", "startDate", "dueDate", "status", "createdAt", "parentGoalID", "parentMilestoneID",
+                  "categoryID", "milestoneGrace", "healthMetric"],
+        "milestones": ["id", "goalID", "title", "notes", "dueDate", "completedAt", "autoComplete", "weight", "order", "checkpointValue"],
         "tasks": ["id", "title", "notes", "priority", "dueDate", "hasDueTime", "dueIsWeek", "reminderOffsetMinutes",
                   "completedAt", "createdAt", "categoryID", "goalID", "milestoneID", "subtasks", "recurrence",
                   "completions", "pauses"],
@@ -27,19 +28,21 @@ enum FileNormalizer {
         "progressEntries": ["id", "goalID", "date", "value", "note"],
         "timeEntries": ["id", "start", "end", "note", "taskID", "goalID"],
         "notes": ["id", "text", "richText", "createdAt", "updatedAt", "pinnedAt"],
+        "healthSamples": ["id", "metric", "date", "value"],
         "": ["format", "version", "exportedAt", "categories", "goals", "milestones", "tasks", "progressEntries",
-             "timeEntries", "notes"],
+             "timeEntries", "notes", "healthSamples"],
     ]
 
     /// Other names people use for a field, per item type.
     static let aliases: [String: [String: String]] = [
         "": ["entries": "progressEntries", "loggedValues": "progressEntries", "values": "progressEntries",
-             "time": "timeEntries"],
+             "time": "timeEntries", "health": "healthSamples", "healthData": "healthSamples"],
         "categories": ["title": "name", "color": "colorKey"],
         "goals": ["type": "horizon", "term": "horizon", "name": "title", "description": "notes",
                   "parentID": "parentGoalID", "due": "dueDate", "deadline": "dueDate", "target": "targetValue",
-                  "start": "startValue"],
-        "milestones": ["name": "title", "due": "dueDate", "deadline": "dueDate", "target": "checkpointValue",
+                  "start": "startValue", "category": "categoryID", "grace": "milestoneGrace",
+                  "metric": "healthMetric"],
+        "milestones": ["name": "title", "description": "notes", "due": "dueDate", "deadline": "dueDate", "target": "checkpointValue",
                        "value": "checkpointValue"],
         "tasks": ["name": "title", "description": "notes", "due": "dueDate", "deadline": "dueDate",
                   "repeat": "recurrence", "recurring": "recurrence", "checklist": "subtasks", "steps": "subtasks"],
@@ -49,6 +52,7 @@ enum FileNormalizer {
         "progressEntries": ["amount": "value", "notes": "note"],
         "timeEntries": ["notes": "note"],
         "notes": ["body": "text", "content": "text", "title": "text", "pinned": "pinnedAt"],
+        "healthSamples": ["type": "metric", "day": "date", "amount": "value"],
     ]
 
     /// Fields meaning "this is done" that become a completion date.
@@ -167,11 +171,5 @@ enum FileNormalizer {
     }
 
     /// Plain reasons for fields people often include that have no place.
-    static let unsupported: [String: String] = [
-        "Goals: “categoryId”": "goals don't have categories (tasks do)",
-        "Goals: “categoryID”": "goals don't have categories (tasks do)",
-        "Goals: “category”": "goals don't have categories (tasks do)",
-        "Milestones: “notes”": "milestones don't have notes",
-        "Milestones: “description”": "milestones don't have notes",
-    ]
+    static let unsupported: [String: String] = [:]
 }

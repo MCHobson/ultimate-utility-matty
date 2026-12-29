@@ -22,6 +22,7 @@ struct MilestoneEditorView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var title: String
+    @State private var notes: String
     @State private var hasDueDate: Bool
     @State private var dueDate: Date
     @State private var autoComplete: Bool
@@ -36,6 +37,7 @@ struct MilestoneEditorView: View {
         switch target {
         case .new:
             _title = State(initialValue: "")
+            _notes = State(initialValue: "")
             _hasDueDate = State(initialValue: false)
             _dueDate = State(initialValue: defaultDue)
             _autoComplete = State(initialValue: true)
@@ -43,6 +45,7 @@ struct MilestoneEditorView: View {
             _checkpointText = State(initialValue: "")
         case .existing(let milestone):
             _title = State(initialValue: milestone.title)
+            _notes = State(initialValue: milestone.notes)
             _hasDueDate = State(initialValue: milestone.dueDate != nil)
             _dueDate = State(initialValue: milestone.dueDate ?? defaultDue)
             _autoComplete = State(initialValue: milestone.autoComplete)
@@ -79,8 +82,13 @@ struct MilestoneEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Title", text: $title)
-                    .accessibilityIdentifier("milestone.title")
+                Section {
+                    TextField("Title", text: $title)
+                        .accessibilityIdentifier("milestone.title")
+                    TextField("Notes", text: $notes, axis: .vertical)
+                        .lineLimit(2...6)
+                        .accessibilityIdentifier("milestone.notes")
+                }
                 Section {
                     Toggle("Due date", isOn: $hasDueDate.animation())
                     if hasDueDate {
@@ -160,6 +168,7 @@ struct MilestoneEditorView: View {
             milestone = existing
         }
         milestone.title = finalTitle
+        milestone.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         milestone.checkpointValue = supportsCheckpoint ? checkpointValue : nil
         milestone.dueDate = hasDueDate ? dueDate : nil
         milestone.autoComplete = autoComplete

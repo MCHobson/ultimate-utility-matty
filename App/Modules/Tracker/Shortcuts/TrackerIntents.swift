@@ -113,6 +113,63 @@ struct LogGoalValueIntent: AppIntent {
     }
 }
 
+/// The Health metrics, as Shortcuts shows them.
+enum HealthMetricChoice: String, AppEnum {
+    case weight, bodyFat, steps, activeEnergy, restingEnergy, dietaryEnergy, protein, carbs, fat, bloodOxygen
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Health metric" }
+    static var caseDisplayRepresentations: [HealthMetricChoice: DisplayRepresentation] {
+        [
+            .weight: "Weight",
+            .bodyFat: "Body fat",
+            .steps: "Steps",
+            .activeEnergy: "Active energy",
+            .restingEnergy: "Resting energy",
+            .dietaryEnergy: "Dietary energy",
+            .protein: "Protein",
+            .carbs: "Carbohydrates",
+            .fat: "Total fat",
+            .bloodOxygen: "Blood oxygen",
+        ]
+    }
+
+    var metric: HealthMetric { HealthMetric(rawValue: rawValue) ?? .steps }
+}
+
+struct SaveHealthDataIntent: AppIntent {
+    static var title: LocalizedStringResource { "Save Health Data" }
+    static var description: IntentDescription {
+        IntentDescription("Saves Apple Health samples to Utility's Health page: all the values, then all their dates (one per line), as Find Health Samples gives them. One value is kept per day, so sending the same days again updates them.")
+    }
+
+    @Parameter(title: "Metric") var metric: HealthMetricChoice
+    @Parameter(title: "Data", description: "The values, then their dates, one per line.",
+               inputOptions: String.IntentInputOptions(multiline: true))
+    var data: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Save \(\.$data) as \(\.$metric)")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let context = AppStore.sharedContainer().mainContext
+        do {
+            let points = try HealthDataParser.parse(data)
+            let result = try HealthStore.save(points, metric: metric.metric, in: context)
+            NotificationService.shared.refresh()
+            return .result(dialog: "\(HealthStore.summary(result, metric: metric.metric))")
+        } catch let error as HealthDataError {
+            throw HealthIntentError(message: error.message)
+        }
+    }
+}
+
+struct HealthIntentError: Error, CustomLocalizedStringResourceConvertible {
+    let message: String
+    var localizedStringResource: LocalizedStringResource { "\(message)" }
+}
+
 struct CompleteTaskIntent: AppIntent {
     static var title: LocalizedStringResource { "Complete Task" }
     static var description: IntentDescription {
@@ -149,5 +206,7 @@ struct TrackerShortcuts: AppShortcutsProvider {
                     shortTitle: "Log Goal Value", systemImageName: "scalemass")
         AppShortcut(intent: CompleteTaskIntent(), phrases: ["Complete a task in \(.applicationName)"],
                     shortTitle: "Complete Task", systemImageName: "checkmark.circle")
+        AppShortcut(intent: SaveHealthDataIntent(), phrases: ["Save Health data in \(.applicationName)"],
+                    shortTitle: "Save Health Data", systemImageName: "heart.text.square")
     }
 }

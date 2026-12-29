@@ -2,8 +2,11 @@
 
 With a free Apple ID the app can't read Apple Health itself (Apple doesn't
 allow it; tested 2026-12-26). Apple's **Shortcuts** app can, and it can pass
-what it reads to two Utility actions:
+what it reads to three Utility actions:
 
+- **Save Health Data**: saves days of one Health metric (weight, steps, energy,
+  protein…) to Tracker → Health. One value is kept per day, so sending the same
+  days again updates them. Goals can follow a metric ("Track from Health").
 - **Log Goal Value**: adds a value to a target-value or numeric goal. The same
   value twice on one day is logged once, so a daily automation is safe.
 - **Complete Task**: checks off a task. A repeating task is checked off for
@@ -11,7 +14,33 @@ what it reads to two Utility actions:
 
 Open Utility once after installing so Shortcuts sees its actions.
 
-## Weight → "Lose 30 lbs" (every morning)
+## Health data → Tracker → Health (recommended)
+
+One shortcut can send every metric. For each metric:
+
+1. **Find Health Samples**: Type (e.g. **Steps**), Start Date **is in the last
+   7 days**. For daily totals (steps, energy, protein, carbs, fat) choose
+   **Group By: Day**; for blood oxygen, Group By Day gives the day's average.
+   For weight and body fat, leave grouping off.
+2. **Get Details of Health Sample** → **Value**, and again → **Start Date**.
+3. **Text**: put the Value variable, a new line, then the Start Date variable.
+   (Shortcuts writes all the values, then all the dates — the format Utility
+   reads.)
+4. **Save Health Data** (search "Utility"): Metric **Steps**, Data: the Text.
+
+Repeat steps 1–4 for each metric in the same shortcut. Utility also accepts one
+"value, date" pair per line. If the numbers of values and dates differ, the
+action stops with a message instead of guessing.
+
+**When to run it:** iOS doesn't let Shortcuts read Health while the phone is
+locked, so a night-time automation fails. Use **Automation → App → Utility →
+Is Opened → Run Immediately**: each time you open Utility, the data is fresh.
+
+To make a goal follow the data: edit the goal (target-value or amount goals),
+**Track from Health → Weight**. Set **Milestone grace** (e.g. 3 lbs): a reached
+milestone stays checked until the value goes back past it by more than that.
+
+## Weight → "Lose 30 lbs" with Log Goal Value (older way)
 
 1. **Shortcuts → Automation → + → Time of Day.** Pick 8:00 AM, Daily, and
    **Run Immediately** (no confirmation). Tap Next, then **New Blank Automation**.

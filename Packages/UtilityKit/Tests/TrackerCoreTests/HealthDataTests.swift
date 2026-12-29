@@ -1,0 +1,66 @@
+import Foundation
+import Testing
+@testable import TrackerCore
+
+@Suite struct HealthDataTests {
+    let zone = TimeZone(identifier: "America/New_York")!
+    var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar
+    }
+
+    func day(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day))!
+    }
+
+    /// The shape Shortcuts sends: all values, then all dates (made-up numbers).
+    @Test func valuesThenDates() throws {
+        let text = "8000\n11500\n6200\n13400\n9100\n4700\n10800\n7500\n12/21/26\n12/22/26\n12/23/26\n12/24/26\n12/25/26\n12/26/26\n12/27/26\n12/28/26"
+        let points = try HealthDataParser.parse(text, timeZone: zone)
+        #expect(points.count == 8)
+        #expect(points.first == HealthPoint(date: day(2026, 12, 21), value: 8000))
+        #expect(points.last == HealthPoint(date: day(2026, 12, 28), value: 7500))
+    }
+
+    @Test func longDecimalsAndPercentages() throws {
+        let points = try HealthDataParser.parse("50.29999999999999\n7.100000000000001\n6/21/26\n6/22/26", timeZone: zone)
+        let days = HealthSeries.byDay(points, metric: .protein, calendar: calendar)
+        #expect(days.map(\.value) == [50.3, 7.1])
+        #expect(HealthMetric.bodyFat.clean(0.25) == 25)
+        #expect(HealthMetric.bloodOxygen.clean(97.45454545454544) == 97.5)
+        #expect(HealthMetric.activeEnergy.clean(1200.6000000000001) == 1201)
+        #expect(HealthMetric.weight.clean(180.0999945120053) == 180.1)
+    }
+
+    @Test func mismatchedCountsAreRejected() {
+        #expect(throws: HealthDataError.countMismatch(values: 3, dates: 2)) {
+            try HealthDataParser.parse("1\n2\n3\n12/21/26\n12/22/26", timeZone: zone)
+        }
+        #expect(throws: HealthDataError.empty) { try HealthDataParser.parse(" \n", timeZone: zone) }
+        #expect(throws: HealthDataError.unreadable("hello")) { try HealthDataParser.parse("hello", timeZone: zone) }
+    }
+
+    @Test func otherShapes() throws {
+        // Dates first, with times and the narrow space iOS puts before AM/PM.
+        let timed = try HealthDataParser.parse("Dec 27, 2026 at 7:05\u{202F}AM\n180.5", timeZone: zone)
+        #expect(timed.first?.value == 180.5)
+        #expect(calendar.component(.hour, from: timed.first!.date) == 7)
+        // Pairs on one line.
+        let pairs = try HealthDataParser.parse("180, 5/24/25\n12/27/26: 6,500 steps", timeZone: zone)
+        #expect(pairs == [HealthPoint(date: day(2025, 5, 24), value: 180), HealthPoint(date: day(2026, 12, 27), value: 6500)])
+        let iso = try HealthDataParser.parse("2026-12-27\n180.4 lb", timeZone: zone)
+        #expect(iso == [HealthPoint(date: day(2026, 12, 27), value: 180.4)])
+    }
+
+    @Test func oneValuePerDay() {
+        let morning = calendar.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 7))!
+        let evening = calendar.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 21))!
+        let weights = HealthSeries.byDay([HealthPoint(date: evening, value: 205), HealthPoint(date: morning, value: 204)],
+                                         metric: .weight, calendar: calendar)
+        #expect(weights.map(\.value) == [205])
+        let steps = HealthSeries.byDay([HealthPoint(date: day(2026, 12, 27), value: 5000),
+                                        HealthPoint(date: day(2026, 12, 27), value: 8000)], metric: .steps, calendar: calendar)
+        #expect(steps.map(\.value) == [8000])
+    }
+}

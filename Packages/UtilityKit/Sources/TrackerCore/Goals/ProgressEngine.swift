@@ -199,7 +199,7 @@ public enum ProgressEngine {
            let checkpoint = checkpoint(of: milestone, goal: goal, entries: graph.entries(of: goal.id)) {
             // A value milestone completes when the log reaches it; what's
             // inside it supports the work but doesn't decide it.
-            let complete = milestone.completedAt != nil || checkpoint.reachedAt != nil
+            let complete = milestone.completedAt != nil || checkpoint.isReached
             return MilestoneProgress(fraction: complete ? 1 : checkpoint.fraction, doneItems: done,
                                      totalItems: parts.count, isComplete: complete)
         }
@@ -209,14 +209,25 @@ public enum ProgressEngine {
     }
 
     /// Where a value milestone stands against the goal's log.
+    ///
+    /// Value milestones are live: one checks when the value reaches it and
+    /// un-checks when the value moves back past it by more than the goal's
+    /// grace. Within the grace it stays checked, and `over` says by how much
+    /// the latest value is on the wrong side.
     public struct Checkpoint: Equatable, Sendable {
-        /// The first entry that reached it. It stays reached even if later
-        /// entries move back (a reached weight milestone isn't taken away).
+        /// Checked now.
+        public var isReached: Bool
+        /// When the current (or, if un-checked, the last) reaching began.
         public var reachedAt: Date?
         /// From the goal's start toward this milestone, 0...1.
         public var fraction: Double
         /// Still to go from the latest value (0 once there).
         public var remaining: Double
+        /// How far the latest value is on the wrong side of a milestone that
+        /// was reached (0 when it isn't, or was never reached).
+        public var over: Double
+        /// Losing toward the milestone (weight) rather than gaining (savings).
+        public var goingDown: Bool
     }
 
     /// nil unless the milestone has a value and its goal is target-value
@@ -225,32 +236,50 @@ public enum ProgressEngine {
                                   entries: [ProgressEntrySnapshot]) -> Checkpoint? {
         guard let value = milestone.checkpointValue else { return nil }
         let log = entries.sorted { $0.date < $1.date }
+        let goingDown: Bool
+        let start: Double
+        // The series the milestone is checked against: each reading, or the
+        // running total.
+        var series: [(date: Date, value: Double)] = []
         switch goal.measurement {
         case .targetValue:
-            let start = goal.startValue ?? log.first?.value ?? value
+            start = goal.startValue ?? log.first?.value ?? value
             // Losing when the goal's target (or, without one, this value) is
             // below the start.
-            let goingDown = (goal.targetValue ?? value) < start
-            let reached = log.first { goingDown ? $0.value <= value : $0.value >= value }
-            let current = log.last?.value ?? start
-            let distance = start - value
-            let fraction = distance == 0 ? 1 : min(max((start - current) / distance, 0), 1)
-            let remaining = max(goingDown ? current - value : value - current, 0)
-            return Checkpoint(reachedAt: reached?.date, fraction: fraction, remaining: remaining)
-
+            goingDown = (goal.targetValue ?? value) < start
+            series = log.map { ($0.date, $0.value) }
         case .numeric:
+            start = 0
+            goingDown = false
             var total = 0.0
-            var reachedAt: Date?
             for entry in log {
                 total += entry.value
-                if reachedAt == nil && total >= value { reachedAt = entry.date }
+                series.append((entry.date, total))
             }
-            let fraction = value <= 0 ? 1 : min(max(total / value, 0), 1)
-            return Checkpoint(reachedAt: reachedAt, fraction: fraction, remaining: max(value - total, 0))
-
         default:
             return nil
         }
+
+        let grace = goal.milestoneGrace
+        var isReached = false
+        var reachedAt: Date?
+        for point in series {
+            let there = goingDown ? point.value <= value : point.value >= value
+            let pastGrace = goingDown ? point.value > value + grace : point.value < value - grace
+            if there, !isReached {
+                isReached = true
+                reachedAt = point.date
+            } else if isReached, pastGrace {
+                isReached = false
+            }
+        }
+        let current = series.last?.value ?? start
+        let distance = start - value
+        let fraction = distance == 0 ? 1 : min(max((start - current) / distance, 0), 1)
+        let remaining = max(goingDown ? current - value : value - current, 0)
+        let over = reachedAt == nil ? 0 : remaining
+        return Checkpoint(isReached: isReached, reachedAt: reachedAt, fraction: isReached ? 1 : fraction,
+                          remaining: remaining, over: over, goingDown: goingDown)
     }
 
     /// The first value milestone (in order) not yet complete: "next: 195 lbs".

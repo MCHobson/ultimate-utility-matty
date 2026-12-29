@@ -2,6 +2,8 @@ import Foundation
 import Testing
 @testable import TrackerCore
 
+private typealias Checkpoint = ProgressEngine.Checkpoint
+
 private let calendar: Calendar = {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(identifier: "America/New_York")!
@@ -28,23 +30,73 @@ private func day(_ n: Int) -> Date {
         values.map { ProgressEntrySnapshot(goalID: goal.id, date: day($0.0), value: $0.1) }
     }
 
-    @Test func weighInsCompleteMilestonesAndStayComplete() {
-        // Down to 204, then back up to 206: 210 and 205 stay reached.
+    @Test func milestonesAreLive() {
+        // Down to 204, then back up to 206: without grace 205 un-checks.
         let entries = weighIns([(3, 212), (10, 209), (17, 204), (24, 206)])
         let graph = GoalGraph(goals: [goal], milestones: milestones, entries: entries)
         let done = milestones.map { ProgressEngine.progress(of: $0, in: graph, context: context).isComplete }
-        #expect(done == [true, true, false, false, false, false])
-
+        #expect(done == [true, false, false, false, false, false])
         let m205 = ProgressEngine.checkpoint(of: milestones[1], goal: goal, entries: entries)
+        #expect(m205?.isReached == false)
+        #expect(m205?.reachedAt == day(17))
+        #expect(m205?.over == 1)
+        #expect(ProgressEngine.nextCheckpoint(of: goal.id, in: graph, context: context)?.checkpointValue == 205)
+    }
+
+    /// The user's rule: 3 lbs of grace for daily weigh-ins.
+    @Test func graceKeepsAMilestoneCheckedUntilPassed() {
+        var graceful = goal
+        graceful.milestoneGrace = 3
+        func status(_ values: [(Int, Double)]) -> Checkpoint? {
+            ProgressEngine.checkpoint(of: milestones[1], goal: graceful, entries: weighIns(values))
+        }
+        // 204 → 207: within 3 of 205, still checked, 2 over.
+        let within = status([(3, 210), (10, 204), (11, 207)])
+        #expect(within?.isReached == true)
+        #expect(within?.over == 2)
+        #expect(within?.fraction == 1)
+        // 204 → 208.5: past the grace, un-checked.
+        let past = status([(3, 210), (10, 204), (11, 208.5)])
+        #expect(past?.isReached == false)
+        #expect(past?.over == 3.5)
+        // Back to 205 checks it again, from that day.
+        let again = status([(3, 210), (10, 204), (11, 208.5), (12, 205)])
+        #expect(again?.isReached == true)
+        #expect(again?.reachedAt == day(12))
+        #expect(again?.over == 0)
+        // Never reached: no "over".
+        #expect(status([(3, 207)])?.over == 0)
+    }
+
+    @Test func savingsWithdrawalUnchecks() {
+        let save = GoalSnapshot(title: "Save $100", horizon: .longTerm, measurement: .numeric,
+                                targetValue: 100, startDate: day(1))
+        let m75 = MilestoneSnapshot(goalID: save.id, title: "$75", checkpointValue: 75)
+        let entries = [(2, 90.0), (9, -45.59)].map { ProgressEntrySnapshot(goalID: save.id, date: day($0.0), value: $0.1) }
+        let status = ProgressEngine.checkpoint(of: m75, goal: save, entries: entries)
+        #expect(status?.isReached == false)
+        #expect(status?.reachedAt == day(2))
+        #expect(abs((status?.over ?? 0) - 30.59) < 0.0001)
+        #expect(status?.goingDown == false)
+    }
+
+    @Test func weighInsCompleteMilestones() {
+        let entries = weighIns([(3, 212), (10, 209), (17, 204), (24, 204.5)])
+        var graceful = goal
+        graceful.milestoneGrace = 3
+        let graph = GoalGraph(goals: [graceful], milestones: milestones, entries: entries)
+        let done = milestones.map { ProgressEngine.progress(of: $0, in: graph, context: context).isComplete }
+        #expect(done == [true, true, false, false, false, false])
+        let m205 = ProgressEngine.checkpoint(of: milestones[1], goal: graceful, entries: entries)
         #expect(m205?.reachedAt == day(17))
         let m200 = ProgressEngine.checkpoint(of: milestones[2], goal: goal, entries: entries)
         #expect(m200?.reachedAt == nil)
-        #expect(m200?.remaining == 6)
-        #expect(m200?.fraction == 9.0 / 15.0)
+        #expect(m200?.remaining == 4.5)
+        #expect(m200?.fraction == 10.5 / 15.0)
 
         #expect(ProgressEngine.nextCheckpoint(of: goal.id, in: graph, context: context)?.checkpointValue == 200)
         // The goal itself still follows the latest weigh-in.
-        #expect(ProgressEngine.progress(of: goal.id, in: graph, context: context).current == 206)
+        #expect(ProgressEngine.progress(of: goal.id, in: graph, context: context).current == 204.5)
     }
 
     @Test func gainingGoalsCountUpward() {

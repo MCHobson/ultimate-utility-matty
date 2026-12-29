@@ -11,7 +11,7 @@ enum TrackerSchemaV1: VersionedSchema {
 
     static var models: [any PersistentModel.Type] {
         [TaskItem.self, Subtask.self, TaskCategory.self, Goal.self, Milestone.self, ProgressEntry.self, TimeEntry.self,
-         TaskCompletion.self, PausePeriod.self, Note.self]
+         TaskCompletion.self, PausePeriod.self, Note.self, HealthSample.self]
     }
 
     @Model
@@ -91,6 +91,8 @@ enum TrackerSchemaV1: VersionedSchema {
         var order: Int = 0
         @Relationship(deleteRule: .nullify, inverse: \TaskItem.category)
         var tasks: [TaskItem]? = []
+        @Relationship(deleteRule: .nullify, inverse: \Goal.category)
+        var goals: [Goal]? = []
 
         init(name: String, colorKey: String, order: Int) {
             self.name = name
@@ -123,6 +125,12 @@ extension TrackerSchemaV1 {
         /// `GoalStatus.rawValue`
         var statusRaw: String = "active"
         var createdAt: Date = Date()
+        var category: TaskCategory?
+        /// Value milestones un-check once the value moves back past them by
+        /// more than this (goal's unit).
+        var milestoneGrace: Double = 0
+        /// `HealthMetric.rawValue`: progress comes from that Health data.
+        var healthMetricRaw: String?
 
         /// Short-term goals only: under a long-term goal *or* a milestone.
         var parentGoal: Goal?
@@ -150,6 +158,7 @@ extension TrackerSchemaV1 {
         var id: UUID = UUID()
         var title: String = ""
         var dueDate: Date?
+        var notes: String = ""
         var completedAt: Date?
         var autoComplete: Bool = true
         var weight: Double = 1
@@ -255,6 +264,30 @@ extension TrackerSchemaV1 {
     }
 }
 
+extension TrackerSchemaV1 {
+    /// One day's value of an Apple Health metric, sent from Shortcuts.
+    @Model
+    final class HealthSample {
+        var id: UUID = UUID()
+        var isSample: Bool = false
+        /// `HealthMetric.rawValue`
+        var metricRaw: String = "steps"
+        /// Start of the day: one sample per metric per day.
+        var day: Date = Date()
+        /// When it was measured (the day itself for date-only data).
+        var date: Date = Date()
+        var value: Double = 0
+        var updatedAt: Date = Date()
+
+        init(metric: String, day: Date, date: Date, value: Double) {
+            self.metricRaw = metric
+            self.day = day
+            self.date = date
+            self.value = value
+        }
+    }
+}
+
 enum TrackerMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] { [TrackerSchemaV1.self] }
     static var stages: [MigrationStage] { [] }
@@ -270,3 +303,4 @@ typealias TimeEntry = TrackerSchemaV1.TimeEntry
 typealias TaskCompletion = TrackerSchemaV1.TaskCompletion
 typealias PausePeriod = TrackerSchemaV1.PausePeriod
 typealias Note = TrackerSchemaV1.Note
+typealias HealthSample = TrackerSchemaV1.HealthSample

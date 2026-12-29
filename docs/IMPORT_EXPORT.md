@@ -2,7 +2,8 @@
 
 **Today → Backup → Export to a file** saves everything in the app as one JSON
 file (tasks with their subtasks, repeat schedule and completion history, goals,
-milestones, logged values, time entries, categories and notes). Sample data is
+milestones, logged values, time entries, categories, notes and Health data).
+Sample data is
 left out. Save it in Files, iCloud Drive or send it to yourself.
 
 **Today → Backup → Import from a file** reads such a file. Before anything
@@ -51,8 +52,7 @@ milestone and three tasks (one due sometime in a week):
   common alternatives are understood: `type` for `horizon`, `isCompleted: true`
   for a completion date, `count` inside `recurrence` for "times per week", and
   `name`/`description` for `title`/`notes`. Anything else the app can't store
-  (for example a category on a goal, or notes on a milestone) is listed in the
-  preview under "Won't be imported".
+  is listed in the preview under "Won't be imported".
 
 ### Having an AI write the file
 
@@ -64,9 +64,10 @@ exactly these field names". Check the preview before tapping Import.
 | Item | Fields |
 |---|---|
 | categories | `id`, `name`, `colorKey`, `order` |
-| goals | `id`, `title`, `notes`, `horizon` (`longTerm`/`shortTerm`), `measurement` (`milestoneBased`, `taskBased`, `targetValue`, `numeric`, `duration`, `frequency`, `habitBased`), `targetValue`, `startValue`, `unit`, `frequencyPeriod` (`week`/`month`), `startDate`, `dueDate`, `status` (`active`, `paused`, `completed`, `archived`), `parentGoalID`, `parentMilestoneID` |
-| milestones | `id`, `goalID` (required), `title`, `dueDate`, `completedAt`, `autoComplete`, `weight`, `order`, `checkpointValue` |
+| goals | `id`, `title`, `notes`, `categoryID`, `milestoneGrace`, `healthMetric`, `horizon` (`longTerm`/`shortTerm`), `measurement` (`milestoneBased`, `taskBased`, `targetValue`, `numeric`, `duration`, `frequency`, `habitBased`), `targetValue`, `startValue`, `unit`, `frequencyPeriod` (`week`/`month`), `startDate`, `dueDate`, `status` (`active`, `paused`, `completed`, `archived`), `parentGoalID`, `parentMilestoneID` |
+| milestones | `id`, `goalID` (required), `title`, `notes`, `dueDate`, `completedAt`, `autoComplete`, `weight`, `order`, `checkpointValue` |
 | tasks | `id`, `title`, `notes`, `priority` (0–3), `dueDate`, `hasDueTime`, `dueIsWeek`, `reminderOffsetMinutes`, `completedAt`, `categoryID`, `goalID` or `milestoneID`, `subtasks` [`title`, `isDone`], `recurrence` {`frequency` (`daily`/`weekly`/`monthly`), `interval`, `weekdays` (1 = Sunday … 7), `dayOfMonth`, `mode` (`fixed`, `afterCompletion`, `timesPerPeriod`), `timesPerPeriod`, `endDate`, `anchor`}, `completions` [`occurrenceDate`, `completedAt`], `pauses` [`start`, `end`] |
 | progressEntries | `id`, `goalID`, `date`, `value`, `note` |
 | timeEntries | `id`, `start`, `end`, `note`, `taskID` or `goalID` |
+| healthSamples | `metric` (`weight`, `bodyFat`, `steps`, `activeEnergy`, `restingEnergy`, `dietaryEnergy`, `protein`, `carbs`, `fat`, `bloodOxygen`), `date`, `value`; matched by metric and day |
 | notes | `id`, `text`, `richText` (RTF, base64), `createdAt`, `updatedAt`, `pinnedAt` |

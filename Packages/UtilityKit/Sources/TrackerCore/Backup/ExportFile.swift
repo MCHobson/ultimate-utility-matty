@@ -19,11 +19,12 @@ public struct ExportFile: Codable, Equatable, Sendable {
     public var progressEntries: [ProgressEntryRecord]?
     public var timeEntries: [TimeEntryRecord]?
     public var notes: [NoteRecord]?
+    public var healthSamples: [HealthSampleRecord]?
 
     public init(exportedAt: Date? = nil, categories: [CategoryRecord] = [], goals: [GoalRecord] = [],
                 milestones: [MilestoneRecord] = [], tasks: [TaskRecord] = [],
                 progressEntries: [ProgressEntryRecord] = [], timeEntries: [TimeEntryRecord] = [],
-                notes: [NoteRecord] = []) {
+                notes: [NoteRecord] = [], healthSamples: [HealthSampleRecord] = []) {
         format = Self.formatName
         version = Self.currentVersion
         self.exportedAt = exportedAt
@@ -34,6 +35,7 @@ public struct ExportFile: Codable, Equatable, Sendable {
         self.progressEntries = progressEntries
         self.timeEntries = timeEntries
         self.notes = notes
+        self.healthSamples = healthSamples
     }
 }
 
@@ -68,12 +70,19 @@ public struct GoalRecord: Codable, Equatable, Sendable {
     public var createdAt: Date?
     public var parentGoalID: UUID?
     public var parentMilestoneID: UUID?
+    public var categoryID: UUID?
+    /// How far a value may move back past a reached milestone before it un-checks.
+    public var milestoneGrace: Double?
+    /// A `HealthMetric` raw value ("weight", "steps"…): progress comes from that Health data.
+    public var healthMetric: String?
 
     public init(id: UUID? = nil, title: String, notes: String? = nil, horizon: String? = nil,
                 measurement: String? = nil, targetValue: Double? = nil, startValue: Double? = nil,
                 unit: String? = nil, frequencyPeriod: String? = nil, startDate: Date? = nil, dueDate: Date? = nil,
                 status: String? = nil, createdAt: Date? = nil, parentGoalID: UUID? = nil,
-                parentMilestoneID: UUID? = nil) {
+                parentMilestoneID: UUID? = nil, categoryID: UUID? = nil, milestoneGrace: Double? = nil,
+                healthMetric: String? = nil) {
+        self.categoryID = categoryID; self.milestoneGrace = milestoneGrace; self.healthMetric = healthMetric
         self.id = id; self.title = title; self.notes = notes; self.horizon = horizon
         self.measurement = measurement; self.targetValue = targetValue; self.startValue = startValue
         self.unit = unit; self.frequencyPeriod = frequencyPeriod; self.startDate = startDate
@@ -87,6 +96,7 @@ public struct MilestoneRecord: Codable, Equatable, Sendable {
     /// The goal it belongs to (required: milestones always belong to a goal).
     public var goalID: UUID?
     public var title: String
+    public var notes: String?
     public var dueDate: Date?
     public var completedAt: Date?
     public var autoComplete: Bool?
@@ -94,8 +104,10 @@ public struct MilestoneRecord: Codable, Equatable, Sendable {
     public var order: Int?
     public var checkpointValue: Double?
 
-    public init(id: UUID? = nil, goalID: UUID?, title: String, dueDate: Date? = nil, completedAt: Date? = nil,
-                autoComplete: Bool? = nil, weight: Double? = nil, order: Int? = nil, checkpointValue: Double? = nil) {
+    public init(id: UUID? = nil, goalID: UUID?, title: String, notes: String? = nil, dueDate: Date? = nil,
+                completedAt: Date? = nil, autoComplete: Bool? = nil, weight: Double? = nil, order: Int? = nil,
+                checkpointValue: Double? = nil) {
+        self.notes = notes
         self.id = id; self.goalID = goalID; self.title = title; self.dueDate = dueDate
         self.completedAt = completedAt; self.autoComplete = autoComplete; self.weight = weight
         self.order = order; self.checkpointValue = checkpointValue
@@ -226,5 +238,19 @@ public struct NoteRecord: Codable, Equatable, Sendable {
                 updatedAt: Date? = nil, pinnedAt: Date? = nil) {
         self.id = id; self.text = text; self.richText = richText; self.createdAt = createdAt
         self.updatedAt = updatedAt; self.pinnedAt = pinnedAt
+    }
+}
+
+/// One day of an Apple Health metric. Imported samples are matched by metric
+/// and day, like data sent from Shortcuts.
+public struct HealthSampleRecord: Codable, Equatable, Sendable {
+    public var id: UUID?
+    /// A `HealthMetric` raw value: "weight", "steps", "protein"…
+    public var metric: String
+    public var date: Date
+    public var value: Double
+
+    public init(id: UUID? = nil, metric: String, date: Date, value: Double) {
+        self.id = id; self.metric = metric; self.date = date; self.value = value
     }
 }

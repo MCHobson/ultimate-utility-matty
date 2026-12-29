@@ -10,12 +10,13 @@ struct GoalGraphReader<Content: View>: View {
     @Query private var tasks: [TaskItem]
     @Query private var entries: [ProgressEntry]
     @Query private var timeEntries: [TimeEntry]
+    @Query private var health: [HealthSample]
 
     @ViewBuilder let content: (GoalGraph) -> Content
 
     var body: some View {
         content(GoalGraphBuilder(goals: goals, milestones: milestones, tasks: tasks,
-                                 entries: entries, timeEntries: timeEntries).build())
+                                 entries: entries, timeEntries: timeEntries, health: health).build())
     }
 }
 
