@@ -47,6 +47,17 @@ milestone and three tasks (one due sometime in a week):
   or full ISO 8601 (`"2027-01-12T12:00:00Z"`).
 - A field left out keeps its current value, or the default for a new item.
 - Links to things that don't exist are dropped, with a note in the preview.
+- Field names are matched ignoring case (`goalId` works for `goalID`), and some
+  common alternatives are understood: `type` for `horizon`, `isCompleted: true`
+  for a completion date, `count` inside `recurrence` for "times per week", and
+  `name`/`description` for `title`/`notes`. Anything else the app can't store
+  (for example a category on a goal, or notes on a milestone) is listed in the
+  preview under "Won't be imported".
+
+### Having an AI write the file
+
+Paste this page into the chat and ask it to "write a Utility import file using
+exactly these field names". Check the preview before tapping Import.
 
 ### Fields
 

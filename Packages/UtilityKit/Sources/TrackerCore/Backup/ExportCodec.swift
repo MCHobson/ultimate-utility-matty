@@ -32,6 +32,17 @@ public enum ExportCodec {
     /// or just a day ("2026-12-27", read as the start of that day in
     /// `timeZone`). A file without a "format" is accepted if it has any items.
     public static func decode(_ data: Data, timeZone: TimeZone = .current) throws -> ExportFile {
+        try read(data, timeZone: timeZone).file
+    }
+
+    /// Like `decode`, and also returns notes about field names it translated
+    /// and fields it couldn't use (see `FileNormalizer`).
+    public static func read(_ data: Data, timeZone: TimeZone = .current, now: Date = Date()) throws -> (file: ExportFile, notes: [String]) {
+        let normalized = FileNormalizer.normalize(data, now: now)
+        return (try decodeExact(normalized.data, timeZone: timeZone), normalized.notes)
+    }
+
+    static func decodeExact(_ data: Data, timeZone: TimeZone) throws -> ExportFile {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in
             let container = try decoder.singleValueContainer()
@@ -154,15 +165,19 @@ public struct ImportPlan: Equatable, Sendable {
             var parts: [String] = []
             if row.count.new > 0 { parts.append("\(row.count.new) new") }
             if row.count.updated > 0 { parts.append("\(row.count.updated) updated") }
-            return "\(row.count.total) \(row.kind)\(row.count.total == 1 ? "" : "s") (\(parts.joined(separator: ", ")))"
+            let kind = row.count.total == 1 ? row.kind : Self.plural(row.kind)
+            return "\(row.count.total) \(kind) (\(parts.joined(separator: ", ")))"
         }.joined(separator: "\n")
     }
 
     public var isEmpty: Bool { rows.allSatisfy { $0.count.total == 0 } }
 
-    public static func make(_ input: ExportFile, existing: ExistingIDs, makeID: () -> UUID = UUID.init) -> ImportPlan {
+    /// `notes` are messages from reading the file (fields renamed or ignored);
+    /// they're listed first.
+    public static func make(_ input: ExportFile, existing: ExistingIDs, notes: [String] = [],
+                            makeID: () -> UUID = UUID.init) -> ImportPlan {
         var file = input.withIDs(make: makeID)
-        var warnings: [String] = []
+        var warnings: [String] = notes
 
         func ids<T>(_ items: [T]?, _ id: (T) -> UUID?) -> Set<UUID> { Set((items ?? []).compactMap(id)) }
         let categoryIDs = existing.categories.union(ids(file.categories) { $0.id })
@@ -240,6 +255,14 @@ public struct ImportPlan: Equatable, Sendable {
             ("note", count(file.notes, existing.notes) { $0.id }),
         ]
         return ImportPlan(file: file, warnings: warnings, rows: rows)
+    }
+
+    static func plural(_ kind: String) -> String {
+        switch kind {
+        case "category": "categories"
+        case "time entry": "time entries"
+        default: kind + "s"
+        }
     }
 
     private init(file: ExportFile, warnings: [String], rows: [(kind: String, count: Count)]) {

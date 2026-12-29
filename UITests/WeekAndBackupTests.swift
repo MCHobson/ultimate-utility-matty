@@ -45,6 +45,17 @@ final class WeekAndBackupTests: XCTestCase {
         app.scrollTo(result)
         XCTAssertTrue(result.waitForExistence(timeout: 15))
         XCTAssertTrue(result.label.hasPrefix("Backup check passed"), result.label)
-        XCTAssertTrue(app.buttons["backup.export"].exists && app.buttons["backup.import"].exists)
+        XCTAssertTrue(result.label.hasSuffix("hand-written file OK"), result.label)
+
+        // Both buttons open their file dialog (only one did when both
+        // dialogs were attached to the same view).
+        for button in ["backup.import", "backup.export", "backup.import"] {
+            app.buttons[button].tap()
+            let cancel = app.buttons["Cancel"].firstMatch
+            XCTAssertTrue(cancel.waitForExistence(timeout: 10), "\(button) opened no file dialog")
+            cancel.tap()
+            XCTAssertTrue(app.buttons[button].waitForExistence(timeout: 10))
+            sleep(1)
+        }
     }
 }

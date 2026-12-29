@@ -15,10 +15,24 @@ struct BackupSection: View {
 
     var body: some View {
         Section {
+            // Each file dialog sits on its own button: iOS shows only one of
+            // them when both are attached to the same view.
             Button("Export to a file", systemImage: "square.and.arrow.up") { startExport() }
                 .accessibilityIdentifier("backup.export")
+                .fileExporter(isPresented: $exporting, document: exportDocument, contentType: .json,
+                              defaultFilename: "Utility backup \(Date().formatted(.iso8601.year().month().day()))") { result in
+                    if case .failure(let error) = result {
+                        message = BackupMessage(title: "Couldn't export", text: error.localizedDescription)
+                    }
+                }
             Button("Import from a file", systemImage: "square.and.arrow.down") { importing = true }
                 .accessibilityIdentifier("backup.import")
+                .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .plainText]) { result in
+                    switch result {
+                    case .success(let url): readImport(url)
+                    case .failure(let error): message = BackupMessage(title: "Couldn't open the file", text: error.localizedDescription)
+                    }
+                }
             if let selfTestResult {
                 Text(selfTestResult)
                     .font(.caption)
@@ -28,18 +42,6 @@ struct BackupSection: View {
             Text("Backup")
         } footer: {
             Text("Exports tasks, goals, milestones, habits' history, logged values, time and notes as a JSON file you can save in Files. Importing adds what's new and updates items already here; it never deletes anything. Sample data isn't exported.")
-        }
-        .fileExporter(isPresented: $exporting, document: exportDocument, contentType: .json,
-                      defaultFilename: "Utility backup \(Date().formatted(.iso8601.year().month().day()))") { result in
-            if case .failure(let error) = result {
-                message = BackupMessage(title: "Couldn't export", text: error.localizedDescription)
-            }
-        }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
-            switch result {
-            case .success(let url): readImport(url)
-            case .failure(let error): message = BackupMessage(title: "Couldn't open the file", text: error.localizedDescription)
-            }
         }
         .sheet(item: $plan) { plan in
             ImportPreviewView(plan: plan) {
@@ -77,8 +79,8 @@ struct BackupSection: View {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
             let data = try Data(contentsOf: url)
-            let file = try ExportCodec.decode(data)
-            let plan = ImportPlan.make(file, existing: BackupService.existingIDs(in: modelContext))
+            let (file, notes) = try ExportCodec.read(data)
+            let plan = ImportPlan.make(file, existing: BackupService.existingIDs(in: modelContext), notes: notes)
             if plan.isEmpty {
                 message = BackupMessage(title: "Nothing to import", text: "The file has no items, or none could be read.")
             } else {
@@ -120,7 +122,7 @@ private struct ImportPreviewView: View {
                     Text("“Updated” items are already in the app and will take the file's values. Nothing is deleted.")
                 }
                 if !plan.warnings.isEmpty {
-                    Section("Will be skipped or unlinked") {
+                    Section("Won't be imported") {
                         ForEach(plan.warnings, id: \.self) { Text($0).font(.callout) }
                     }
                 }
@@ -187,10 +189,58 @@ enum BackupSelfTest {
                 }
                 return "Backup check failed: \(differences.joined(separator: ", "))"
             }
-            return "Backup check passed: \(first.itemCount) items"
+            return "Backup check passed: \(first.itemCount) items; " + (try handWritten())
         } catch {
             return "Backup check failed: \(error)"
         }
+    }
+
+    /// Imports a file with other spellings ("goalId", "type", "isCompleted",
+    /// recurrence "count") into an empty store and checks what was saved.
+    private static func handWritten() throws -> String {
+        let json = """
+        {
+          "categories": [{ "id": "A1A1A1A1-0000-4000-8000-000000000001", "name": "Running" }],
+          "goals": [
+            { "id": "A1A1A1A1-0000-4000-8000-000000000002", "title": "Run a 10K", "type": "longTerm",
+              "categoryId": "A1A1A1A1-0000-4000-8000-000000000001" },
+            { "id": "A1A1A1A1-0000-4000-8000-000000000003", "title": "Run three times a week", "type": "shortTerm",
+              "parentGoalId": "A1A1A1A1-0000-4000-8000-000000000002" }
+          ],
+          "milestones": [
+            { "goalId": "A1A1A1A1-0000-4000-8000-000000000002", "title": "Run 5K", "notes": "First milestone", "order": 0 }
+          ],
+          "tasks": [
+            { "title": "Go for a run", "goalId": "A1A1A1A1-0000-4000-8000-000000000003",
+              "categoryId": "A1A1A1A1-0000-4000-8000-000000000001",
+              "recurrence": { "frequency": "weekly", "count": 3 } },
+            { "title": "Buy shoes", "isCompleted": true },
+            { "title": "Sign up for a race", "isCompleted": false }
+          ],
+          "format": "utility-export", "version": 1
+        }
+        """
+        let (file, notes) = try ExportCodec.read(Data(json.utf8))
+        let container = try ModelContainer(for: AppStore.schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = ModelContext(container)
+        try BackupService.apply(ImportPlan.make(file, existing: ExistingIDs(), notes: notes), to: context)
+        let goals = try context.fetch(FetchDescriptor<Goal>())
+        let tasks = try context.fetch(FetchDescriptor<TaskItem>())
+        var problems: [String] = []
+        let parent = goals.first { $0.title == "Run a 10K" }
+        let child = goals.first { $0.title == "Run three times a week" }
+        if goals.count != 2 { problems.append("\(goals.count) goals") }
+        if child?.parentGoal == nil || child?.horizon != .shortTerm { problems.append("sub-goal") }
+        if parent?.milestones?.count != 1 { problems.append("milestone") }
+        let workout = tasks.first { $0.title == "Go for a run" }
+        if workout?.goal !== child || workout?.category?.name != "Running" { problems.append("task links") }
+        if workout?.recurrenceRule?.mode != .timesPerPeriod || workout?.recurrenceRule?.timesPerPeriod != 3 {
+            problems.append("repeat")
+        }
+        if tasks.first(where: { $0.title == "Buy shoes" })?.completedAt == nil { problems.append("done task") }
+        if tasks.first(where: { $0.title == "Sign up for a race" })?.completedAt != nil { problems.append("open task") }
+        if notes.count != 2 { problems.append("\(notes.count) notes") }
+        return problems.isEmpty ? "hand-written file OK" : "hand-written file failed: " + problems.joined(separator: ", ")
     }
 
     /// Which fields of a task differ.

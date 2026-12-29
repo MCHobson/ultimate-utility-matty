@@ -102,3 +102,82 @@ import TrackerCore
         #expect(plan.warnings.isEmpty)
     }
 }
+
+@Suite struct FileNormalizerTests {
+    /// A file written by hand or by an AI, with its own spellings.
+    let file = """
+    {
+      "categories": [{ "id": "A1A1A1A1-0000-4000-8000-000000000001", "name": "Running" }],
+      "goals": [
+        { "id": "A1A1A1A1-0000-4000-8000-000000000002", "title": "Run a 10K", "type": "longTerm",
+          "categoryId": "A1A1A1A1-0000-4000-8000-000000000001" },
+        { "id": "A1A1A1A1-0000-4000-8000-000000000003", "title": "Run three times a week", "type": "short-term",
+          "parentGoalId": "A1A1A1A1-0000-4000-8000-000000000002" }
+      ],
+      "milestones": [
+        { "goalId": "A1A1A1A1-0000-4000-8000-000000000002", "title": "Run 5K", "notes": "First milestone", "order": 0 }
+      ],
+      "tasks": [
+        { "title": "Go for a run", "goalId": "A1A1A1A1-0000-4000-8000-000000000003",
+          "categoryId": "A1A1A1A1-0000-4000-8000-000000000001",
+          "recurrence": { "frequency": "Weekly", "count": 3 } },
+        { "title": "Buy shoes", "isCompleted": true },
+        { "title": "Sign up for a race", "isCompleted": false }
+      ],
+      "notes": [], "progressEntries": [], "timeEntries": [], "format": "utility-export", "version": 1
+    }
+    """
+
+    @Test func readsOtherSpellings() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let (decoded, notes) = try ExportCodec.read(Data(file.utf8), now: now)
+        let goals = try #require(decoded.goals)
+        #expect(goals[0].horizon == "longTerm")
+        #expect(goals[1].horizon == "shortTerm")
+        #expect(goals[1].parentGoalID == goals[0].id)
+        #expect(decoded.milestones?.first?.goalID == goals[0].id)
+        let tasks = try #require(decoded.tasks)
+        #expect(tasks[0].goalID == goals[1].id)
+        #expect(tasks[0].categoryID != nil)
+        #expect(tasks[0].recurrence?.frequency == "weekly")
+        #expect(tasks[0].recurrence?.mode == "timesPerPeriod")
+        #expect(tasks[0].recurrence?.timesPerPeriod == 3)
+        #expect(tasks[1].completedAt == now)
+        #expect(tasks[2].completedAt == nil)
+        #expect(notes.contains { $0.contains("goals don't have categories") })
+        #expect(notes.contains { $0.contains("milestones don't have notes") })
+        #expect(notes.count == 2, "\(notes)")
+
+        let plan = ImportPlan.make(decoded, existing: ExistingIDs(), notes: notes)
+        #expect(plan.summary == "1 category (1 new)\n2 goals (2 new)\n1 milestone (1 new)\n3 tasks (3 new)")
+        #expect(!plan.warnings.contains { $0.contains("skipped") })
+    }
+
+    /// Every field the app writes is one the normalizer knows (so nothing
+    /// the app exports is reported as ignored).
+    @Test func knowsEveryExportedField() throws {
+        let id = UUID()
+        let date = Date(timeIntervalSince1970: 0)
+        let full = ExportFile(
+            exportedAt: date,
+            categories: [CategoryRecord(id: id, name: "c", colorKey: "olive", order: 0)],
+            goals: [GoalRecord(id: id, title: "g", notes: "n", horizon: "longTerm", measurement: "numeric", targetValue: 1,
+                               startValue: 0, unit: "u", frequencyPeriod: "week", startDate: date, dueDate: date,
+                               status: "active", createdAt: date, parentGoalID: id, parentMilestoneID: id)],
+            milestones: [MilestoneRecord(id: id, goalID: id, title: "m", dueDate: date, completedAt: date, autoComplete: true,
+                                         weight: 1, order: 0, checkpointValue: 1)],
+            tasks: [TaskRecord(id: id, title: "t", notes: "n", priority: 1, dueDate: date, hasDueTime: false, dueIsWeek: false,
+                               reminderOffsetMinutes: 0, completedAt: date, createdAt: date, categoryID: id, goalID: id,
+                               milestoneID: id, subtasks: [SubtaskRecord(id: id, title: "s", isDone: true)],
+                               recurrence: RecurrenceRecord(frequency: "weekly", interval: 1, weekdays: [1], dayOfMonth: 1,
+                                                            mode: "fixed", timesPerPeriod: 1, endDate: date, anchor: date),
+                               completions: [CompletionRecord(id: id, occurrenceDate: date, completedAt: date)],
+                               pauses: [PauseRecord(id: id, start: date, end: date)])],
+            progressEntries: [ProgressEntryRecord(id: id, goalID: id, date: date, value: 1, note: "n")],
+            timeEntries: [TimeEntryRecord(id: id, start: date, end: date, note: "n", taskID: id, goalID: id)],
+            notes: [NoteRecord(id: id, text: "x", richText: Data([1]), createdAt: date, updatedAt: date, pinnedAt: date)])
+        let (decoded, notes) = try ExportCodec.read(ExportCodec.encode(full))
+        #expect(notes.isEmpty, "\(notes)")
+        #expect(decoded == full)
+    }
+}
