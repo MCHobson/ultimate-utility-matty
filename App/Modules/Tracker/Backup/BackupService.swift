@@ -27,7 +27,7 @@ enum BackupService {
                        dueDate: goal.dueDate, status: goal.statusRaw, createdAt: goal.createdAt,
                        parentGoalID: goal.parentGoal?.id, parentMilestoneID: goal.parentMilestone?.id,
                        categoryID: goal.category?.id, milestoneGrace: goal.milestoneGrace,
-                       healthMetric: goal.healthMetricRaw)
+                       healthMetric: goal.healthMetricRaw, workoutFilter: goal.workoutFilter.nilIfEmpty)
         }
 
         let milestones = goals.flatMap { $0.milestones ?? [] }
@@ -53,11 +53,13 @@ enum BackupService {
                                      timesPerPeriod: $0.timesPerPeriod, endDate: $0.endDate, anchor: task.recurrenceAnchor)
                 },
                 completions: (task.completions ?? []).sorted(by: earliest(\.occurrenceDate, \.id)).map {
-                    CompletionRecord(id: $0.id, occurrenceDate: $0.occurrenceDate, completedAt: $0.completedAt)
+                    CompletionRecord(id: $0.id, occurrenceDate: $0.occurrenceDate, completedAt: $0.completedAt,
+                                     workoutKey: $0.workoutKey)
                 },
                 pauses: (task.pauses ?? []).sorted(by: earliest(\.start, \.id)).map {
                     PauseRecord(id: $0.id, start: $0.start, end: $0.end)
-                })
+                },
+                workoutFilter: task.workoutFilter, workoutsSince: task.workoutsSince)
         }
 
         let entries = goals.flatMap { $0.entries ?? [] }.sorted(by: earliest(\.date, \.id)).map {
@@ -81,7 +83,11 @@ enum BackupService {
 
         return ExportFile(exportedAt: now, categories: categories, goals: goalRecords, milestones: milestones,
                           tasks: taskRecords, progressEntries: entries, timeEntries: times, notes: notes,
-                          healthSamples: health)
+                          healthSamples: health,
+                          workouts: all(Workout.self).filter { !$0.isSample }.sorted(by: earliest(\.start, \.id)).map {
+                              WorkoutRecord(id: $0.id, type: $0.type, start: $0.start, minutes: $0.minutes,
+                                            distanceKm: $0.distanceKm, calories: $0.calories)
+                          })
     }
 
     private static func earliest<T>(_ date: KeyPath<T, Date>, _ id: KeyPath<T, UUID>) -> (T, T) -> Bool {
@@ -97,7 +103,8 @@ enum BackupService {
         return ExistingIDs(categories: ids(TaskCategory.self) { $0.id }, goals: ids(Goal.self) { $0.id },
                            milestones: ids(Milestone.self) { $0.id }, tasks: ids(TaskItem.self) { $0.id },
                            progressEntries: ids(ProgressEntry.self) { $0.id }, timeEntries: ids(TimeEntry.self) { $0.id },
-                           notes: ids(Note.self) { $0.id }, healthSamples: ids(HealthSample.self) { $0.id })
+                           notes: ids(Note.self) { $0.id }, healthSamples: ids(HealthSample.self) { $0.id },
+                           workouts: ids(Workout.self) { $0.id })
     }
 
     static func apply(_ plan: ImportPlan, to context: ModelContext) throws {
@@ -149,7 +156,10 @@ enum BackupService {
             if let v = r.status.flatMap(GoalStatus.init(rawValue:)) { goal.status = v }
             if let v = r.createdAt { goal.createdAt = v }
             if let v = r.milestoneGrace { goal.milestoneGrace = max(v, 0) }
-            if let v = r.healthMetric { goal.healthMetricRaw = HealthMetric(rawValue: v) == nil ? nil : v }
+            if let v = r.healthMetric {
+                goal.healthMetricRaw = HealthMetric(rawValue: v) == nil && WorkoutSource(rawValue: v) == nil ? nil : v
+            }
+            if let v = r.workoutFilter { goal.workoutFilter = v }
             if let category = r.categoryID.flatMap({ categories[$0] }) { goal.category = category }
             goals[id] = goal
         }
@@ -209,6 +219,8 @@ enum BackupService {
                 task.dueDate = Calendar.current.startOfDay(for: due)
             }
             if let v = r.reminderOffsetMinutes { task.reminderOffsetMinutes = v }
+            if let v = r.workoutFilter { task.workoutFilter = v }
+            if let v = r.workoutsSince { task.workoutsSince = v }
             if let v = r.completedAt { task.completedAt = v }
             if let v = r.createdAt { task.createdAt = v }
             if let category = r.categoryID.flatMap({ categories[$0] }) { task.category = category }
@@ -242,6 +254,7 @@ enum BackupService {
             for c in r.completions ?? [] where !(c.id.map(knownCompletions.contains) ?? false) {
                 let completion = TaskCompletion(occurrenceDate: c.occurrenceDate, completedAt: c.completedAt ?? c.occurrenceDate)
                 if let cid = c.id { completion.id = cid }
+                completion.workoutKey = c.workoutKey
                 context.insert(completion)
                 completion.task = task
             }
@@ -321,8 +334,18 @@ enum BackupService {
             try HealthStore.save(points, metric: metric, in: context, keepingIDs: records.compactMap(\.id))
         }
 
+        // Workouts: matched by type and start minute.
+        let workouts = file.workouts ?? []
+        if !workouts.isEmpty {
+            try WorkoutStore.save(workouts.map {
+                WorkoutPoint(type: $0.type, start: $0.start, minutes: $0.minutes, distanceKm: $0.distanceKm,
+                             calories: $0.calories)
+            }, in: context, ids: workouts.compactMap(\.id))
+        }
+
         try context.save()
         RecurrenceSync.catchUp(in: context)
+        WorkoutStore.sync(in: context)
     }
 }
 

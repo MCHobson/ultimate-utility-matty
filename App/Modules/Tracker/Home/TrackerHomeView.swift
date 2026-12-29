@@ -17,6 +17,7 @@ struct TrackerHomeView: View {
     @Query(sort: \TaskCategory.order) private var categories: [TaskCategory]
     @Query(sort: \Goal.createdAt) private var goals: [Goal]
     @Query(sort: \HealthSample.day, order: .reverse) private var healthSamples: [HealthSample]
+    @Query(sort: \Workout.start, order: .reverse) private var workouts: [Workout]
 
     @State private var taskEditor: TaskEditorTarget?
     @State private var goalEditor: GoalEditorTarget?
@@ -205,9 +206,12 @@ extension TrackerHomeView {
     fileprivate var healthDetail: String {
         var latest: [String: HealthSample] = [:]
         for sample in healthSamples where latest[sample.metricRaw] == nil { latest[sample.metricRaw] = sample }
-        let shown = [HealthMetric.weight, .steps].compactMap { metric in
+        var shown = [HealthMetric.weight, .steps].compactMap { metric in
             latest[metric.rawValue].map { "\(metric.title) \(metric.format($0.value))" }
         }
+        let week = DateContext.trackerCalendar.dateInterval(of: .weekOfYear, for: Date())
+        let thisWeek = workouts.filter { week?.contains($0.start) ?? false }.count
+        if !workouts.isEmpty { shown.append("\(thisWeek) workout\(thisWeek == 1 ? "" : "s") this week") }
         if !shown.isEmpty { return shown.joined(separator: " · ") }
         return latest.isEmpty ? "Send data from Shortcuts" : "\(latest.count) metrics"
     }

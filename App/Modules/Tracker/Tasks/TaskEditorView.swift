@@ -12,6 +12,7 @@ struct TaskEditorView: View {
     @Query(sort: \TaskCategory.order) private var categories: [TaskCategory]
     @Query(sort: \Goal.createdAt) private var goals: [Goal]
     @Query private var milestones: [Milestone]
+    @Query(sort: \Workout.start, order: .reverse) private var workouts: [Workout]
 
     @State private var draft: TaskDraft
     @State private var confirmingDelete = false
@@ -95,6 +96,24 @@ struct TaskEditorView: View {
 
                 if !draft.isWeekDue {
                     RepeatEditorSection(draft: $draft)
+                }
+
+                Section {
+                    let types = Array(Set(workouts.map(\.type) + [draft.workoutFilter ?? ""].filter { !$0.isEmpty })).sorted()
+                    Picker("Complete from workouts", selection: $draft.workoutFilter) {
+                        Text("Off").tag(String?.none)
+                        Text("Any workout").tag(String?.some(""))
+                        ForEach(types, id: \.self) { Text($0).tag(String?.some($0)) }
+                    }
+                    .accessibilityIdentifier("task.workouts")
+                } footer: {
+                    if draft.workoutFilter != nil {
+                        Text(draft.repeatRule?.mode == .timesPerPeriod
+                             ? "Each workout from Health counts as one time. A time you tick yourself on a day stands in for that day's first workout."
+                             : draft.repeatRule != nil
+                             ? "A workout from Health on or after the due day checks off that day's occurrence."
+                             : "The first workout from Health checks it off.")
+                    }
                 }
 
                 Section("Category") {
@@ -196,8 +215,16 @@ struct TaskEditorView: View {
         case .existing(let existing):
             task = existing
         }
+        let wasFollowing = task.workoutFilter != nil
         draft.apply(to: task, categories: categories, goals: goals, milestones: milestones, context: modelContext)
+        task.workoutFilter = draft.workoutFilter
+        if task.workoutFilter != nil && !wasFollowing {
+            // Workouts from the start of this week count.
+            let calendar = DateContext.trackerCalendar
+            task.workoutsSince = calendar.dateInterval(of: .weekOfYear, for: Date())?.start ?? calendar.startOfDay(for: Date())
+        }
         try? modelContext.save()
+        WorkoutStore.sync(in: modelContext)
         NotificationService.shared.refresh()
         dismiss()
     }
@@ -232,6 +259,8 @@ struct TaskDraft {
     /// Due sometime in the week containing `dueDate` (one-off tasks only).
     var dueIsWeek = false
     var reminderOffsetMinutes: Int?
+    /// nil = off, "" = any workout, else a type.
+    var workoutFilter: String?
     var categoryID: UUID?
     var link: TaskLinkChoice = .none
     var subtasks: [SubtaskDraft] = []
@@ -282,6 +311,7 @@ struct TaskDraft {
         hasDueTime = task.hasDueTime
         dueIsWeek = task.dueIsWeek
         reminderOffsetMinutes = task.reminderOffsetMinutes
+        workoutFilter = task.workoutFilter
         categoryID = task.category?.id
         if let milestone = task.milestone {
             link = .milestone(milestone.id)

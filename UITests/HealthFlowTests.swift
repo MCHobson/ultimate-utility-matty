@@ -27,6 +27,18 @@ final class HealthFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["8 DAYS"].exists || app.staticTexts["8 days"].exists)
         app.navigationBars["Steps"].buttons["Done"].tap()
         XCTAssertTrue(app.navigationBars["Health"].waitForExistence(timeout: 10))
+
+        // Workouts: the row sums this week; the sheet lists each one.
+        let workouts = app.buttons["health.workouts"]
+        XCTAssertTrue(workouts.waitForExistence(timeout: 5))
+        XCTAssertTrue(workouts.label.contains("This week"), "row: \(workouts.label)")
+        workouts.tap()
+        XCTAssertTrue(app.navigationBars["Workouts"].waitForExistence(timeout: 10))
+        let row = app.descendants(matching: .any).matching(identifier: "workout.row").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Running"), "row: \(row.label)")
+        app.navigationBars["Workouts"].buttons["Done"].tap()
+        XCTAssertTrue(app.navigationBars["Health"].waitForExistence(timeout: 10))
         app.navigationBars["Health"].buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars["Tracker"].waitForExistence(timeout: 10), "one back tap to the tab")
     }
@@ -40,6 +52,7 @@ final class HealthFlowTests: XCTestCase {
         let result = app.staticTexts["health.selftest"]
         XCTAssertTrue(result.waitForExistence(timeout: 15))
         XCTAssertTrue(result.label.hasPrefix("Health check passed"), result.label)
+        XCTAssertTrue(result.label.hasSuffix("Workouts OK."), result.label)
         XCTAssertTrue(app.buttons["health.restingEnergy"].waitForExistence(timeout: 5))
     }
 
@@ -74,5 +87,21 @@ final class HealthFlowTests: XCTestCase {
         let value = app.descendants(matching: .any)["goal.healthValue"].firstMatch
         app.scrollTo(value)
         XCTAssertTrue(value.exists)
+    }
+
+    /// The demo "Run 100 km" goal adds up running distance from workouts.
+    @MainActor
+    func testGoalAddsUpWorkoutDistance() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-screen", "tracker", "-demoData"]
+        app.launch()
+        let goal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Run 100 km")).firstMatch
+        app.scrollTo(goal, attempts: 12)
+        goal.tap()
+        let header = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "from Health: Running, distance")).firstMatch
+        XCTAssertTrue(header.waitForExistence(timeout: 10))
+        // 6.1 + 7.3 + 5.4 + 9.0 + 5.0 + 6.8 + 4.2 = 43.8 km of running (no cycling).
+        let progress = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "43.8")).firstMatch
+        XCTAssertTrue(progress.waitForExistence(timeout: 5), "running distance should be 43.8")
     }
 }

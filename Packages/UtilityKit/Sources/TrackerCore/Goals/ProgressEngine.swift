@@ -80,10 +80,14 @@ public enum ProgressEngine {
                 .flatMap(\.completionDates)
                 .filter { interval.contains($0) }
                 .count
-            return .ratio(Double(count), of: goal.targetValue ?? 1)
+            // Entries count once each (workouts from Health).
+            let entries = graph.entries(of: goal.id).filter { interval.contains($0.date) }.count
+            return .ratio(Double(count + entries), of: goal.targetValue ?? 1)
 
         case .duration:
+            // Logged time plus entries in hours (workout minutes from Health).
             let hours = loggedSeconds(under: goal.id, in: graph, now: context.now) / 3600
+                + graph.entries(of: goal.id).reduce(0) { $0 + $1.value }
             return .ratio(hours, of: goal.targetValue ?? 0)
 
         case .milestoneBased:

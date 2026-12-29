@@ -102,8 +102,9 @@ extension TaskItem {
     }
 
     /// Logs the occurrence the task stands for and rolls the due date forward.
-    func completeOccurrence(now: Date = Date(), calendar: Calendar = DateContext.trackerCalendar) {
-        guard let rule = recurrenceRule, let context = modelContext else { return }
+    @discardableResult
+    func completeOccurrence(now: Date = Date(), calendar: Calendar = DateContext.trackerCalendar) -> TaskCompletion? {
+        guard let rule = recurrenceRule, let context = modelContext else { return nil }
         let anchor = recurrenceAnchor ?? dueDate ?? now
         let occurrence = dueDate ?? anchor
         let completion = TaskCompletion(occurrenceDate: occurrence, completedAt: now)
@@ -121,6 +122,7 @@ extension TaskItem {
         } else {
             completedAt = now // the schedule has ended
         }
+        return completion
     }
 
     /// Takes a completion back; the task returns to that occurrence.

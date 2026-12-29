@@ -97,7 +97,7 @@ extension ExportFile {
     public var itemCount: Int {
         let counts: [Int] = [categories?.count ?? 0, goals?.count ?? 0, milestones?.count ?? 0, tasks?.count ?? 0,
                              progressEntries?.count ?? 0, timeEntries?.count ?? 0, notes?.count ?? 0,
-                             healthSamples?.count ?? 0]
+                             healthSamples?.count ?? 0, workouts?.count ?? 0]
         return counts.reduce(0, +)
     }
 
@@ -120,6 +120,7 @@ extension ExportFile {
         file.timeEntries = timeEntries?.map { var r = $0; r.id = r.id ?? make(); return r }
         file.notes = notes?.map { var r = $0; r.id = r.id ?? make(); return r }
         file.healthSamples = healthSamples?.map { var r = $0; r.id = r.id ?? make(); return r }
+        file.workouts = workouts?.map { var r = $0; r.id = r.id ?? make(); return r }
         return file
     }
 }
@@ -134,11 +135,12 @@ public struct ExistingIDs: Sendable {
     public var timeEntries: Set<UUID>
     public var notes: Set<UUID>
     public var healthSamples: Set<UUID>
+    public var workouts: Set<UUID>
 
     public init(categories: Set<UUID> = [], goals: Set<UUID> = [], milestones: Set<UUID> = [], tasks: Set<UUID> = [],
                 progressEntries: Set<UUID> = [], timeEntries: Set<UUID> = [], notes: Set<UUID> = [],
-                healthSamples: Set<UUID> = []) {
-        self.healthSamples = healthSamples
+                healthSamples: Set<UUID> = [], workouts: Set<UUID> = []) {
+        self.healthSamples = healthSamples; self.workouts = workouts
         self.categories = categories; self.goals = goals; self.milestones = milestones; self.tasks = tasks
         self.progressEntries = progressEntries; self.timeEntries = timeEntries; self.notes = notes
     }
@@ -213,7 +215,7 @@ public struct ImportPlan: Equatable, Sendable {
                 goal.categoryID = nil
                 warnings.append("Goal “\(goal.title)”: category not found, so it has none.")
             }
-            if let metric = goal.healthMetric, HealthMetric(rawValue: metric) == nil {
+            if let metric = goal.healthMetric, HealthMetric(rawValue: metric) == nil, WorkoutSource(rawValue: metric) == nil {
                 goal.healthMetric = nil
                 warnings.append("Goal “\(goal.title)”: “\(metric)” isn't a Health metric, so it isn't tracked from Health.")
             }
@@ -277,6 +279,7 @@ public struct ImportPlan: Equatable, Sendable {
             ("time entry", count(file.timeEntries, existing.timeEntries) { $0.id }),
             ("note", count(file.notes, existing.notes) { $0.id }),
             ("Health value", count(file.healthSamples, existing.healthSamples) { $0.id }),
+            ("workout", count(file.workouts, existing.workouts) { $0.id }),
         ]
         return ImportPlan(file: file, warnings: warnings, rows: rows)
     }

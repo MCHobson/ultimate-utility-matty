@@ -56,6 +56,22 @@ extension Goal {
         get { healthMetricRaw.flatMap(HealthMetric.init(rawValue:)) }
         set { healthMetricRaw = newValue?.rawValue }
     }
+
+    var workoutSource: WorkoutSource? {
+        healthMetricRaw.flatMap(WorkoutSource.init(rawValue:))
+    }
+
+    /// "Health: Weight", "Health: Running (distance)"…
+    var healthSourceTitle: String? {
+        if let metric = healthMetric { return "from Health: \(metric.title)" }
+        guard let source = workoutSource else { return nil }
+        let type = workoutFilter.isEmpty ? "all workouts" : workoutFilter
+        switch source {
+        case .workoutCount: return "from Health: \(type)"
+        case .workoutMinutes: return "from Health: \(type), minutes"
+        case .workoutDistance: return "from Health: \(type), distance"
+        }
+    }
 }
 
 extension Milestone {
@@ -129,13 +145,14 @@ struct GoalGraphBuilder {
     let entries: [ProgressEntry]
     let timeEntries: [TimeEntry]
     var health: [HealthSample] = []
+    var workouts: [Workout] = []
 
     func build() -> GoalGraph {
         GoalGraph(
             goals: goals.map(\.snapshot),
             milestones: milestones.compactMap(\.snapshot),
             tasks: tasks.map(\.snapshot),
-            entries: manualEntries() + healthEntries(),
+            entries: manualEntries() + healthEntries() + workoutEntries(),
             timeEntries: timeEntries.map(\.snapshot)
         )
     }
@@ -162,6 +179,24 @@ struct GoalGraphBuilder {
                 ? samples.filter { $0.date >= Calendar.current.startOfDay(for: goal.startDate) }
                 : samples
             return counted.map { ProgressEntrySnapshot(id: $0.id, goalID: goal.id, date: $0.date, value: $0.value) }
+        }
+    }
+
+    /// Goals following workouts get one entry per matching workout since the
+    /// goal's start: 1 (count), its minutes (hours for a time goal) or km.
+    private func workoutEntries() -> [ProgressEntrySnapshot] {
+        let linked = goals.filter { $0.workoutSource != nil }
+        guard !linked.isEmpty else { return [] }
+        let points = workouts.map { ($0.id, $0.point) }
+        return linked.flatMap { goal -> [ProgressEntrySnapshot] in
+            guard let source = goal.workoutSource else { return [] }
+            let since = Calendar.current.startOfDay(for: goal.startDate)
+            return points.compactMap { id, point in
+                guard point.start >= since, WorkoutFilter.matches(point.type, filter: goal.workoutFilter),
+                      var value = source.value(of: point) else { return nil }
+                if source == .workoutMinutes && goal.measurement == .duration { value /= 60 }
+                return ProgressEntrySnapshot(id: id, goalID: goal.id, date: point.start, value: value)
+            }
         }
     }
 

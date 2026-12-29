@@ -115,11 +115,12 @@ struct LogGoalValueIntent: AppIntent {
 
 /// The Health metrics, as Shortcuts shows them.
 enum HealthMetricChoice: String, AppEnum {
-    case weight, bodyFat, steps, activeEnergy, restingEnergy, dietaryEnergy, protein, carbs, fat, bloodOxygen
+    case workouts, weight, bodyFat, steps, activeEnergy, restingEnergy, dietaryEnergy, protein, carbs, fat, bloodOxygen
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "Health metric" }
     static var caseDisplayRepresentations: [HealthMetricChoice: DisplayRepresentation] {
         [
+            .workouts: "Workouts",
             .weight: "Weight",
             .bodyFat: "Body fat",
             .steps: "Steps",
@@ -139,7 +140,7 @@ enum HealthMetricChoice: String, AppEnum {
 struct SaveHealthDataIntent: AppIntent {
     static var title: LocalizedStringResource { "Save Health Data" }
     static var description: IntentDescription {
-        IntentDescription("Saves Apple Health samples to Utility's Health page: all the values, then all their dates (one per line), as Find Health Samples gives them. One value is kept per day, so sending the same days again updates them.")
+        IntentDescription("Saves Apple Health samples to Utility's Health page: all the values, then all their dates (one per line), as Find Health Samples gives them. One value is kept per day, so sending the same days again updates them. For Workouts, send a table (Activity | Start Time | Duration | Distance | Calories) or a list of types and start times.")
     }
 
     @Parameter(title: "Metric") var metric: HealthMetricChoice
@@ -154,6 +155,15 @@ struct SaveHealthDataIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let context = AppStore.sharedContainer().mainContext
+        if metric == .workouts {
+            do {
+                let result = try WorkoutStore.save(WorkoutParser.parse(data), in: context)
+                NotificationService.shared.refresh()
+                return .result(dialog: "\(WorkoutStore.summary(result))")
+            } catch let error as WorkoutDataError {
+                throw HealthIntentError(message: error.message)
+            }
+        }
         do {
             let points = try HealthDataParser.parse(data)
             let result = try HealthStore.save(points, metric: metric.metric, in: context)

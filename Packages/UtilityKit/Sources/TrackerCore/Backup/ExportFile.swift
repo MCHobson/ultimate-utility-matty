@@ -20,11 +20,13 @@ public struct ExportFile: Codable, Equatable, Sendable {
     public var timeEntries: [TimeEntryRecord]?
     public var notes: [NoteRecord]?
     public var healthSamples: [HealthSampleRecord]?
+    public var workouts: [WorkoutRecord]?
 
     public init(exportedAt: Date? = nil, categories: [CategoryRecord] = [], goals: [GoalRecord] = [],
                 milestones: [MilestoneRecord] = [], tasks: [TaskRecord] = [],
                 progressEntries: [ProgressEntryRecord] = [], timeEntries: [TimeEntryRecord] = [],
-                notes: [NoteRecord] = [], healthSamples: [HealthSampleRecord] = []) {
+                notes: [NoteRecord] = [], healthSamples: [HealthSampleRecord] = [], workouts: [WorkoutRecord] = []) {
+        self.workouts = workouts
         format = Self.formatName
         version = Self.currentVersion
         self.exportedAt = exportedAt
@@ -73,15 +75,19 @@ public struct GoalRecord: Codable, Equatable, Sendable {
     public var categoryID: UUID?
     /// How far a value may move back past a reached milestone before it un-checks.
     public var milestoneGrace: Double?
-    /// A `HealthMetric` raw value ("weight", "steps"…): progress comes from that Health data.
+    /// A `HealthMetric` raw value ("weight", "steps"…) or a workout source
+    /// ("workoutCount", "workoutMinutes", "workoutDistance").
     public var healthMetric: String?
+    /// For workout sources: only this type counts (empty = any).
+    public var workoutFilter: String?
 
     public init(id: UUID? = nil, title: String, notes: String? = nil, horizon: String? = nil,
                 measurement: String? = nil, targetValue: Double? = nil, startValue: Double? = nil,
                 unit: String? = nil, frequencyPeriod: String? = nil, startDate: Date? = nil, dueDate: Date? = nil,
                 status: String? = nil, createdAt: Date? = nil, parentGoalID: UUID? = nil,
                 parentMilestoneID: UUID? = nil, categoryID: UUID? = nil, milestoneGrace: Double? = nil,
-                healthMetric: String? = nil) {
+                healthMetric: String? = nil, workoutFilter: String? = nil) {
+        self.workoutFilter = workoutFilter
         self.categoryID = categoryID; self.milestoneGrace = milestoneGrace; self.healthMetric = healthMetric
         self.id = id; self.title = title; self.notes = notes; self.horizon = horizon
         self.measurement = measurement; self.targetValue = targetValue; self.startValue = startValue
@@ -133,12 +139,18 @@ public struct TaskRecord: Codable, Equatable, Sendable {
     public var recurrence: RecurrenceRecord?
     public var completions: [CompletionRecord]?
     public var pauses: [PauseRecord]?
+    /// Completes from Health workouts: "" = any workout, or a type ("Running").
+    public var workoutFilter: String?
+    /// Workouts from this moment count.
+    public var workoutsSince: Date?
 
     public init(id: UUID? = nil, title: String, notes: String? = nil, priority: Int? = nil, dueDate: Date? = nil,
                 hasDueTime: Bool? = nil, dueIsWeek: Bool? = nil, reminderOffsetMinutes: Int? = nil,
                 completedAt: Date? = nil, createdAt: Date? = nil, categoryID: UUID? = nil, goalID: UUID? = nil,
                 milestoneID: UUID? = nil, subtasks: [SubtaskRecord]? = nil, recurrence: RecurrenceRecord? = nil,
-                completions: [CompletionRecord]? = nil, pauses: [PauseRecord]? = nil) {
+                completions: [CompletionRecord]? = nil, pauses: [PauseRecord]? = nil,
+                workoutFilter: String? = nil, workoutsSince: Date? = nil) {
+        self.workoutFilter = workoutFilter; self.workoutsSince = workoutsSince
         self.id = id; self.title = title; self.notes = notes; self.priority = priority; self.dueDate = dueDate
         self.hasDueTime = hasDueTime; self.dueIsWeek = dueIsWeek; self.reminderOffsetMinutes = reminderOffsetMinutes
         self.completedAt = completedAt; self.createdAt = createdAt; self.categoryID = categoryID
@@ -182,8 +194,11 @@ public struct CompletionRecord: Codable, Equatable, Sendable {
     public var id: UUID?
     public var occurrenceDate: Date
     public var completedAt: Date?
+    /// Set when a workout completed it.
+    public var workoutKey: String?
 
-    public init(id: UUID? = nil, occurrenceDate: Date, completedAt: Date? = nil) {
+    public init(id: UUID? = nil, occurrenceDate: Date, completedAt: Date? = nil, workoutKey: String? = nil) {
+        self.workoutKey = workoutKey
         self.id = id; self.occurrenceDate = occurrenceDate; self.completedAt = completedAt
     }
 }
@@ -252,5 +267,21 @@ public struct HealthSampleRecord: Codable, Equatable, Sendable {
 
     public init(id: UUID? = nil, metric: String, date: Date, value: Double) {
         self.id = id; self.metric = metric; self.date = date; self.value = value
+    }
+}
+
+/// One workout. Imported workouts are matched by type and start minute.
+public struct WorkoutRecord: Codable, Equatable, Sendable {
+    public var id: UUID?
+    public var type: String
+    public var start: Date
+    public var minutes: Double?
+    public var distanceKm: Double?
+    public var calories: Double?
+
+    public init(id: UUID? = nil, type: String, start: Date, minutes: Double? = nil, distanceKm: Double? = nil,
+                calories: Double? = nil) {
+        self.id = id; self.type = type; self.start = start; self.minutes = minutes
+        self.distanceKm = distanceKm; self.calories = calories
     }
 }

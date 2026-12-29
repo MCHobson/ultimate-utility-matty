@@ -16,21 +16,22 @@ enum FileNormalizer {
         "categories": ["id", "name", "colorKey", "order"],
         "goals": ["id", "title", "notes", "horizon", "measurement", "targetValue", "startValue", "unit",
                   "frequencyPeriod", "startDate", "dueDate", "status", "createdAt", "parentGoalID", "parentMilestoneID",
-                  "categoryID", "milestoneGrace", "healthMetric"],
+                  "categoryID", "milestoneGrace", "healthMetric", "workoutFilter"],
         "milestones": ["id", "goalID", "title", "notes", "dueDate", "completedAt", "autoComplete", "weight", "order", "checkpointValue"],
         "tasks": ["id", "title", "notes", "priority", "dueDate", "hasDueTime", "dueIsWeek", "reminderOffsetMinutes",
                   "completedAt", "createdAt", "categoryID", "goalID", "milestoneID", "subtasks", "recurrence",
-                  "completions", "pauses"],
+                  "completions", "pauses", "workoutFilter", "workoutsSince"],
         "subtasks": ["id", "title", "isDone"],
         "recurrence": ["frequency", "interval", "weekdays", "dayOfMonth", "mode", "timesPerPeriod", "endDate", "anchor"],
-        "completions": ["id", "occurrenceDate", "completedAt"],
+        "completions": ["id", "occurrenceDate", "completedAt", "workoutKey"],
         "pauses": ["id", "start", "end"],
         "progressEntries": ["id", "goalID", "date", "value", "note"],
         "timeEntries": ["id", "start", "end", "note", "taskID", "goalID"],
         "notes": ["id", "text", "richText", "createdAt", "updatedAt", "pinnedAt"],
         "healthSamples": ["id", "metric", "date", "value"],
+        "workouts": ["id", "type", "start", "minutes", "distanceKm", "calories"],
         "": ["format", "version", "exportedAt", "categories", "goals", "milestones", "tasks", "progressEntries",
-             "timeEntries", "notes", "healthSamples"],
+             "timeEntries", "notes", "healthSamples", "workouts"],
     ]
 
     /// Other names people use for a field, per item type.
@@ -53,6 +54,8 @@ enum FileNormalizer {
         "timeEntries": ["notes": "note"],
         "notes": ["body": "text", "content": "text", "title": "text", "pinned": "pinnedAt"],
         "healthSamples": ["type": "metric", "day": "date", "amount": "value"],
+        "workouts": ["activity": "type", "name": "type", "startTime": "start", "date": "start", "duration": "minutes",
+                     "distance": "distanceKm", "energy": "calories"],
     ]
 
     /// Fields meaning "this is done" that become a completion date.

@@ -55,16 +55,29 @@ milestone stays checked until the value goes back past it by more than that.
 5. Done. Tap the play button once to try it: the goal's log gets today's weight,
    and milestones complete themselves when a weigh-in reaches them.
 
-## Workouts → "Gym"
+## Workouts → Tracker → Health
 
-**With an Apple Watch:** Automation → + → **Apple Watch Workout** → choose
-the workout type(s) → **Ends** → Run Immediately → add **Complete Task**,
-Task: **Gym**.
+1. **Find Health Samples**: Type **Workouts**, Start Date **is in the last 30
+   days**, Sort by **Start Date**, Latest First.
+2. **Save Health Data**: Metric **Workouts**, Data: the Health Samples from step 1
+   (Shortcuts turns them into a table: *Activity | Start Time | Duration |
+   Distance | Calories*). A plain list of types and start times also works.
 
-**Without one** (counts any workout logged in Health that day):
-1. Automation → + → **Time of Day**, 9:00 PM, Daily, Run Immediately.
-2. **Find Health Samples**: Type **Workouts**, filter **Start Date is today**, Limit 1.
-3. **If** Health Samples **has any value** → **Complete Task**, Task: **Gym** → End If.
+Put it in the same shortcut as your other metrics. Sending the same workouts
+again updates them instead of adding copies. Duration is read as minutes;
+distance in km, mi or m.
+
+**Ticking off a task:** edit the task → **Complete from workouts → Any workout**
+(or one type, e.g. **Running**). Workouts from the start of that week on count:
+- a "3 times a week" task counts each workout once (a time you tick by hand
+  stands in for that day's first workout, so nothing is counted twice);
+- other repeating tasks complete when a workout comes in on or after the due day;
+- a one-off task completes at the first workout.
+
+**Goals:** a *times per period* goal can **Count workouts from Health**; a
+*time spent* goal adds workout minutes; an *amount* goal can **Track from Health
+→ Workouts (count / minutes / distance)**, e.g. "Run 100 km" with **Workout
+type: Running**. Each goal chooses **Any workout** or one type.
 
 ## Notes
 - Everything stays on the iPhone.

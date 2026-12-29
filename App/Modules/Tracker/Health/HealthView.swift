@@ -8,7 +8,9 @@ import TrackerCore
 struct HealthView: View {
     @Query(sort: \HealthSample.day, order: .reverse) private var samples: [HealthSample]
     @Environment(\.modelContext) private var modelContext
+    @Query(sort: \Workout.start, order: .reverse) private var workouts: [Workout]
     @State private var shown: HealthMetric?
+    @State private var showingWorkouts = false
     @State private var selfTest: String?
 
     var body: some View {
@@ -16,12 +18,21 @@ struct HealthView: View {
         let withData = HealthMetric.allCases.filter { byMetric[$0.rawValue] != nil }
         let without = HealthMetric.allCases.filter { byMetric[$0.rawValue] == nil }
         List {
-            if withData.isEmpty {
+            if !workouts.isEmpty {
+                Section {
+                    Button { showingWorkouts = true } label: {
+                        WorkoutsRow(workouts: workouts)
+                    }
+                    .foregroundStyle(.primary)
+                    .accessibilityIdentifier("health.workouts")
+                }
+            }
+            if withData.isEmpty && workouts.isEmpty {
                 Section {
                     ContentUnavailableView("No Health data yet", systemImage: "heart.text.square",
                                            description: Text("Send it from the Shortcuts app with the “Save Health Data” action."))
                 }
-            } else {
+            } else if !withData.isEmpty {
                 Section {
                     ForEach(withData, id: \.self) { metric in
                         Button { shown = metric } label: {
@@ -34,16 +45,19 @@ struct HealthView: View {
             }
             Section {
                 if !without.isEmpty {
-                    Text("No data yet: " + without.map(\.title).joined(separator: ", "))
+                    Text("No data yet: " + (without.map(\.title) + (workouts.isEmpty ? ["Workouts"] : [])).joined(separator: ", "))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
             } footer: {
-                Text("In Shortcuts, use Find Health Samples, then Utility's “Save Health Data” with the metric and the samples' values and dates. One value is kept per day, so sending the same days again just updates them. A goal can follow a metric: edit the goal and choose “Track from Health”.")
+                Text("In Shortcuts, use Find Health Samples, then Utility's “Save Health Data” with the metric and the samples' values and dates (for Workouts, a table of activity, start time, duration, distance and calories). One value is kept per day, so sending the same days again just updates them. A goal can follow a metric: edit the goal and choose “Track from Health”.")
             }
         }
         .sheet(item: $shown) { metric in
             DetailSheet { HealthMetricView(metric: metric) }
+        }
+        .sheet(isPresented: $showingWorkouts) {
+            DetailSheet { WorkoutsView() }
         }
         .safeAreaInset(edge: .bottom) {
             if let selfTest {
@@ -83,12 +97,54 @@ enum HealthSelfTest {
             guard values == [1000, 2000, 3501], result.updated == 2, result.added == 0 else {
                 return "Health check failed: \(values), \(result.added) added, \(result.updated) updated"
             }
-            return "Health check passed: " + HealthStore.summary(result, metric: metric)
+            if let problem = try workouts(in: context, calendar: calendar, today: today) {
+                return "Health check failed: \(problem)"
+            }
+            return "Health check passed: " + HealthStore.summary(result, metric: metric) + " Workouts OK."
+        } catch let error as WorkoutDataError {
+            return "Health check failed: \(error.message)"
         } catch let error as HealthDataError {
             return "Health check failed: \(error.message)"
         } catch {
             return "Health check failed: \(error)"
         }
+    }
+
+    /// Sends a workout table twice to a "3 times a week, Running" task:
+    /// two runs and an "Other" should give two completions, once.
+    private static func workouts(in context: ModelContext, calendar: Calendar, today: Date) throws -> String? {
+        let task = TaskItem(title: "Workout check")
+        context.insert(task)
+        task.recurrenceRule = RecurrenceRule(frequency: .weekly, mode: .timesPerPeriod, timesPerPeriod: 3)
+        task.recurrenceAnchor = today
+        task.dueDate = today
+        task.workoutFilter = "Running"
+        task.workoutsSince = today
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "MMM d, yyyy 'at' h:mm a"
+        let times = [1, 2, 3].map { formatter.string(from: today.addingTimeInterval(Double($0) * 60)) }
+        let table = """
+        Activity | Start Time | Duration | Distance | Calories
+        --- | --- | --- | --- | ---
+        Running | \(times[0]) | 30 | 5.01 km | 300 kcal
+        Other | \(times[1]) | 20 |  | 150 kcal
+        Running | \(times[2]) | 45.5 | 3.1 mi | 420 kcal
+        """
+        let first = try WorkoutStore.save(WorkoutParser.parse(table), in: context)
+        let again = try WorkoutStore.save(WorkoutParser.parse(table), in: context)
+        let done = task.completions?.count ?? 0
+        let saved = try context.fetch(FetchDescriptor<Workout>()).filter { $0.start >= today && $0.start <= today.addingTimeInterval(240) }
+        defer {
+            context.delete(task)
+            saved.forEach(context.delete)
+            try? context.save()
+        }
+        guard first.added == 3, again.added == 0, again.updated == 3, done == 2, first.tasksCompleted == 2,
+              again.tasksCompleted == 0 else {
+            return "workouts \(first.added)/\(again.added) added, \(done) completions"
+        }
+        return nil
     }
 }
 
@@ -193,5 +249,91 @@ struct HealthMetricView: View {
         }
         .navigationTitle(metric.title)
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// "3 this week · 2 hr 20 min · 18.4 km", last workout on the right.
+private struct WorkoutsRow: View {
+    let workouts: [Workout]
+
+    var body: some View {
+        let calendar = DateContext.trackerCalendar
+        let week = calendar.dateInterval(of: .weekOfYear, for: Date())
+        let thisWeek = workouts.filter { week?.contains($0.start) ?? false }.map(\.point)
+        HStack(spacing: 12) {
+            Image(systemName: "figure.run")
+                .foregroundStyle(.tint)
+                .frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Workouts")
+                Text("This week: " + (thisWeek.isEmpty ? "none yet" : WorkoutSummary.text(thisWeek)))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if let last = workouts.first {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(last.type).font(.callout.weight(.semibold))
+                    Text(HealthDayText.text(calendar.startOfDay(for: last.start)))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Every workout, by week.
+struct WorkoutsView: View {
+    @Query(sort: \Workout.start, order: .reverse) private var workouts: [Workout]
+    @Environment(\.modelContext) private var modelContext
+
+    var body: some View {
+        let calendar = DateContext.trackerCalendar
+        let weeks = Dictionary(grouping: workouts) { calendar.dateInterval(of: .weekOfYear, for: $0.start)?.start ?? $0.start }
+        List {
+            ForEach(weeks.keys.sorted(by: >), id: \.self) { week in
+                let items = (weeks[week] ?? []).sorted { $0.start > $1.start }
+                Section {
+                    ForEach(items) { workout in
+                        WorkoutLine(workout: workout)
+                    }
+                    .onDelete { offsets in
+                        for index in offsets { modelContext.delete(items[index]) }
+                    }
+                } header: {
+                    Text("Week of \(week.formatted(.dateTime.month(.abbreviated).day())) · \(WorkoutSummary.text(items.map(\.point)))")
+                }
+            }
+        }
+        .navigationTitle("Workouts")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct WorkoutLine: View {
+    let workout: Workout
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(workout.type)
+                Spacer()
+                Text(workout.start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute()))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            let figures = [workout.minutes.map { WorkoutSummary.duration($0) },
+                           workout.distanceKm.map { "\($0.formatted(.number.precision(.fractionLength(0...2)))) km" },
+                           workout.calories.map { "\(Int($0.rounded())) cal" }].compactMap { $0 }
+            if !figures.isEmpty {
+                Text(figures.joined(separator: " · "))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("workout.row")
     }
 }

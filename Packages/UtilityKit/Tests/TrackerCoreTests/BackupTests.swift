@@ -165,7 +165,7 @@ import TrackerCore
             goals: [GoalRecord(id: id, title: "g", notes: "n", horizon: "longTerm", measurement: "numeric", targetValue: 1,
                                startValue: 0, unit: "u", frequencyPeriod: "week", startDate: date, dueDate: date,
                                status: "active", createdAt: date, parentGoalID: id, parentMilestoneID: id,
-                               categoryID: id, milestoneGrace: 3, healthMetric: "weight")],
+                               categoryID: id, milestoneGrace: 3, healthMetric: "weight", workoutFilter: "Running")],
             milestones: [MilestoneRecord(id: id, goalID: id, title: "m", notes: "n", dueDate: date, completedAt: date, autoComplete: true,
                                          weight: 1, order: 0, checkpointValue: 1)],
             tasks: [TaskRecord(id: id, title: "t", notes: "n", priority: 1, dueDate: date, hasDueTime: false, dueIsWeek: false,
@@ -173,12 +173,13 @@ import TrackerCore
                                milestoneID: id, subtasks: [SubtaskRecord(id: id, title: "s", isDone: true)],
                                recurrence: RecurrenceRecord(frequency: "weekly", interval: 1, weekdays: [1], dayOfMonth: 1,
                                                             mode: "fixed", timesPerPeriod: 1, endDate: date, anchor: date),
-                               completions: [CompletionRecord(id: id, occurrenceDate: date, completedAt: date)],
-                               pauses: [PauseRecord(id: id, start: date, end: date)])],
+                               completions: [CompletionRecord(id: id, occurrenceDate: date, completedAt: date, workoutKey: "running|1")],
+                               pauses: [PauseRecord(id: id, start: date, end: date)], workoutFilter: "", workoutsSince: date)],
             progressEntries: [ProgressEntryRecord(id: id, goalID: id, date: date, value: 1, note: "n")],
             timeEntries: [TimeEntryRecord(id: id, start: date, end: date, note: "n", taskID: id, goalID: id)],
             notes: [NoteRecord(id: id, text: "x", richText: Data([1]), createdAt: date, updatedAt: date, pinnedAt: date)],
-            healthSamples: [HealthSampleRecord(id: id, metric: "steps", date: date, value: 8000)])
+            healthSamples: [HealthSampleRecord(id: id, metric: "steps", date: date, value: 8000)],
+            workouts: [WorkoutRecord(id: id, type: "Running", start: date, minutes: 45, distanceKm: 6.2, calories: 410)])
         let (decoded, notes) = try ExportCodec.read(ExportCodec.encode(full))
         #expect(notes.isEmpty, "\(notes)")
         #expect(decoded == full)

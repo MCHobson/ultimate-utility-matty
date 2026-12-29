@@ -70,10 +70,14 @@ struct TrackerRootView: View {
         // Repeating tasks move past missed occurrences on launch and on return.
         .task {
             RecurrenceSync.catchUp(in: modelContext)
+            WorkoutStore.sync(in: modelContext)
             NotificationService.shared.refresh()
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { RecurrenceSync.catchUp(in: modelContext) }
+            if phase == .active {
+                RecurrenceSync.catchUp(in: modelContext)
+                WorkoutStore.sync(in: modelContext)
+            }
             // Re-plan reminders on return and on the way out (PLAN.md §3: a
             // rolling window, refilled on app open and on data changes).
             if phase != .inactive { NotificationService.shared.refresh() }

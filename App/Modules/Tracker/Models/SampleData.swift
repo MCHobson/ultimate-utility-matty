@@ -27,6 +27,8 @@ enum SampleData {
                 note.isSample = true
             } else if let sample = model as? HealthSample {
                 sample.isSample = true
+            } else if let workout = model as? Workout {
+                workout.isSample = true
             }
         }
         // The demo has a timer running; it mustn't run alongside the user's own.
@@ -55,6 +57,9 @@ enum SampleData {
         }
         for sample in (try? context.fetch(FetchDescriptor<HealthSample>(predicate: #Predicate { $0.isSample }))) ?? [] {
             context.delete(sample)
+        }
+        for workout in (try? context.fetch(FetchDescriptor<Workout>(predicate: #Predicate { $0.isSample }))) ?? [] {
+            context.delete(workout)
         }
         try? context.save()
     }

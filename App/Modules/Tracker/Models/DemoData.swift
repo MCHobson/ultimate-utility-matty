@@ -122,6 +122,11 @@ enum DemoData {
 
         let exercise = goal("Exercise 3 times a week", .shortTerm, .frequency, target: 3, startDay: -30)
         exercise.parentGoal = weight
+        // Adds up running distance from the demo workouts below.
+        let distance = goal("Run 100 km", .shortTerm, .numeric, target: 100, unit: "km", startDay: -30, dueDay: 60)
+        distance.healthMetricRaw = WorkoutSource.workoutDistance.rawValue
+        distance.workoutFilter = "Running"
+        distance.category = health
         let study100 = goal("Study for 100 hours", .longTerm, .duration, target: 100, startDay: -60, dueDay: 120)
         for offset in stride(from: -50, through: -1, by: 3) {
             let entry = TimeEntry(start: day(offset, hour: 19), end: day(offset, hour: 21))
@@ -234,6 +239,7 @@ enum DemoData {
 
         seedNotes(into: context, now: now)
         seedHealth(into: context, today: today, calendar: calendar)
+        seedWorkouts(into: context, today: today, calendar: calendar)
     }
 
     /// Notes with headings, bold text, bullets and a checklist.
@@ -255,6 +261,27 @@ enum DemoData {
                 let day = calendar.date(byAdding: .day, value: offset, to: today) ?? today
                 context.insert(HealthSample(metric: metric.rawValue, day: day, date: day, value: value))
             }
+        }
+    }
+
+    /// Made-up workouts over the last three weeks, unless there are workouts already.
+    @MainActor
+    static func seedWorkouts(into context: ModelContext, today: Date, calendar: Calendar) {
+        guard ((try? context.fetchCount(FetchDescriptor<Workout>())) ?? 0) == 0 else { return }
+        let plan: [(Int, Int, String, Double, Double?, Double)] = [
+            (-20, 7, "Running", 42, 6.1, 430), (-18, 18, "Cycling", 65, 21.5, 520), (-16, 7, "Running", 50, 7.3, 510),
+            (-13, 8, "Running", 38, 5.4, 390), (-11, 17, "Strength Training", 45, nil, 280), (-9, 7, "Running", 61, 9.0, 640),
+            (-6, 7, "Running", 35, 5.0, 360), (-4, 18, "Cycling", 55, 18.2, 450), (-2, 7, "Running", 47, 6.8, 480),
+            (-1, 6, "Running", 30, 4.2, 300),
+        ]
+        for (offset, hour, type, minutes, km, calories) in plan {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today),
+                  let start = calendar.date(bySettingHour: hour, minute: 10, second: 0, of: day), start < Date() else { continue }
+            let workout = Workout(type: type, start: start)
+            workout.minutes = minutes
+            workout.distanceKm = km
+            workout.calories = calories
+            context.insert(workout)
         }
     }
 

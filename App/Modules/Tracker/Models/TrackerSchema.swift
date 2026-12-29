@@ -11,7 +11,7 @@ enum TrackerSchemaV1: VersionedSchema {
 
     static var models: [any PersistentModel.Type] {
         [TaskItem.self, Subtask.self, TaskCategory.self, Goal.self, Milestone.self, ProgressEntry.self, TimeEntry.self,
-         TaskCompletion.self, PausePeriod.self, Note.self, HealthSample.self]
+         TaskCompletion.self, PausePeriod.self, Note.self, HealthSample.self, Workout.self]
     }
 
     @Model
@@ -29,6 +29,11 @@ enum TrackerSchemaV1: VersionedSchema {
         var dueIsWeek: Bool = false
         /// Minutes before the due moment to send a reminder; nil = none.
         var reminderOffsetMinutes: Int?
+        /// Completes from Health workouts: nil = off, "" = any workout,
+        /// otherwise only that type ("Running").
+        var workoutFilter: String?
+        /// Workouts from this moment on count (set when the link is turned on).
+        var workoutsSince: Date?
         var completedAt: Date?
         var createdAt: Date = Date()
         var category: TaskCategory?
@@ -129,8 +134,11 @@ extension TrackerSchemaV1 {
         /// Value milestones un-check once the value moves back past them by
         /// more than this (goal's unit).
         var milestoneGrace: Double = 0
-        /// `HealthMetric.rawValue`: progress comes from that Health data.
+        /// `HealthMetric.rawValue` or `WorkoutSource.rawValue`: progress
+        /// comes from that Health data.
         var healthMetricRaw: String?
+        /// For workout sources: only this type counts ("" = any workout).
+        var workoutFilter: String = ""
 
         /// Short-term goals only: under a long-term goal *or* a milestone.
         var parentGoal: Goal?
@@ -217,6 +225,8 @@ extension TrackerSchemaV1 {
         /// The due date of the occurrence it satisfies.
         var occurrenceDate: Date = Date()
         var completedAt: Date = Date()
+        /// Set when a Health workout completed it (`WorkoutPoint.key`).
+        var workoutKey: String?
         var task: TaskItem?
 
         init(occurrenceDate: Date, completedAt: Date) {
@@ -288,6 +298,26 @@ extension TrackerSchemaV1 {
     }
 }
 
+extension TrackerSchemaV1 {
+    /// A workout from Apple Health, sent from Shortcuts. Matched by type and
+    /// start minute, so sending it again updates it.
+    @Model
+    final class Workout {
+        var id: UUID = UUID()
+        var isSample: Bool = false
+        var type: String = "Workout"
+        var start: Date = Date()
+        var minutes: Double?
+        var distanceKm: Double?
+        var calories: Double?
+
+        init(type: String, start: Date) {
+            self.type = type
+            self.start = start
+        }
+    }
+}
+
 enum TrackerMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] { [TrackerSchemaV1.self] }
     static var stages: [MigrationStage] { [] }
@@ -304,3 +334,4 @@ typealias TaskCompletion = TrackerSchemaV1.TaskCompletion
 typealias PausePeriod = TrackerSchemaV1.PausePeriod
 typealias Note = TrackerSchemaV1.Note
 typealias HealthSample = TrackerSchemaV1.HealthSample
+typealias Workout = TrackerSchemaV1.Workout

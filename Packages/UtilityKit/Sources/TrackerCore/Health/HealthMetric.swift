@@ -169,7 +169,7 @@ public enum HealthDataParser {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = timeZone
         for format in ["M/d/yy", "M/d/yyyy", "M/d/yy, h:mm a", "M/d/yyyy, h:mm a", "M/d/yy h:mm a", "M/d/yyyy h:mm a",
-                       "yyyy-MM-dd", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm",
+                       "yyyy-MM-dd h:mm a", "yyyy-MM-dd", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm",
                        "MMM d, yyyy", "MMM d, yyyy h:mm a", "MMMM d, yyyy", "MMMM d, yyyy h:mm a",
                        "MMM d, yyyy, h:mm a", "MMMM d, yyyy, h:mm a"] {
             formatter.dateFormat = format

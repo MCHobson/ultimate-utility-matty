@@ -29,6 +29,7 @@ struct GoalEditorView: View {
     @Query(sort: \Goal.createdAt) private var allGoals: [Goal]
     @Query private var allMilestones: [Milestone]
     @Query(sort: \TaskCategory.order) private var categories: [TaskCategory]
+    @Query(sort: \Workout.start, order: .reverse) private var workouts: [Workout]
 
     @State private var draft: GoalDraft
     @State private var confirmingDelete = false
@@ -102,14 +103,19 @@ struct GoalEditorView: View {
 
                 if draft.measurement == .targetValue || draft.measurement == .numeric {
                     Section {
-                        Picker("Track from Health", selection: $draft.healthMetric) {
-                            Text("Off").tag(HealthMetric?.none)
-                            ForEach(HealthMetric.allCases, id: \.self) { Text($0.title).tag(HealthMetric?.some($0)) }
+                        Picker("Track from Health", selection: $draft.healthSource) {
+                            Text("Off").tag(String?.none)
+                            ForEach(HealthMetric.allCases, id: \.self) { Text($0.title).tag(String?.some($0.rawValue)) }
+                            if draft.measurement == .numeric {
+                                ForEach(WorkoutSource.allCases, id: \.self) { Text($0.title).tag(String?.some($0.rawValue)) }
+                            }
                         }
                         .accessibilityIdentifier("goal.health")
-                        .onChange(of: draft.healthMetric) { _, metric in
-                            if let metric, draft.unit.isEmpty { draft.unit = metric.unit == "%" ? "%" : metric.unit }
+                        .onChange(of: draft.healthSource) { _, source in
+                            guard draft.unit.isEmpty, let source else { return }
+                            draft.unit = HealthMetric(rawValue: source)?.unit ?? WorkoutSource(rawValue: source)?.unit ?? ""
                         }
+                        workoutTypePicker
                         LabeledContent("Milestone grace") {
                             HStack(spacing: 4) {
                                 NumberField("0", text: $draft.graceText)
@@ -123,10 +129,25 @@ struct GoalEditorView: View {
                     } header: {
                         Text("Data and milestones")
                     } footer: {
-                        Text((draft.healthMetric == nil
-                              ? "Track from Health uses the values sent from Shortcuts instead of logging by hand. "
-                              : "Values come from Health → \(draft.healthMetric!.title); a value logged by hand on a day with Health data is replaced by it. ")
+                        Text(healthFooter
                              + "Milestones are live: a reached one un-checks when the value goes back past it by more than the grace (e.g. 3 for 3 lbs of daily ups and downs).")
+                    }
+                }
+
+                if draft.measurement == .frequency || draft.measurement == .duration {
+                    Section {
+                        Picker("Count workouts from Health", selection: $draft.healthSource) {
+                            Text("Off").tag(String?.none)
+                            Text("On").tag(String?.some(draft.measurement == .frequency
+                                                        ? WorkoutSource.workoutCount.rawValue
+                                                        : WorkoutSource.workoutMinutes.rawValue))
+                        }
+                        .accessibilityIdentifier("goal.workouts")
+                        workoutTypePicker
+                    } footer: {
+                        Text(draft.measurement == .frequency
+                             ? "Each workout sent from Shortcuts counts once, along with linked tasks you complete."
+                             : "Workout time sent from Shortcuts adds to the time you log.")
                     }
                 }
 
@@ -229,6 +250,29 @@ struct GoalEditorView: View {
         }
     }
 
+    private var healthFooter: String {
+        if let source = draft.healthSource.flatMap(WorkoutSource.init(rawValue:)) {
+            return "Adds up \(source.title.lowercased()) sent from Shortcuts since the goal's start date. "
+        }
+        if let metric = draft.healthSource.flatMap(HealthMetric.init(rawValue:)) {
+            return "Values come from Health → \(metric.title); a value logged by hand on a day with Health data is replaced by it. "
+        }
+        return "Track from Health uses the values sent from Shortcuts instead of logging by hand. "
+    }
+
+    /// "Any workout" or one type, for goals following workouts.
+    @ViewBuilder
+    private var workoutTypePicker: some View {
+        if draft.healthSource.flatMap(WorkoutSource.init(rawValue:)) != nil {
+            let types = Array(Set(workouts.map(\.type) + [draft.workoutFilter].filter { !$0.isEmpty })).sorted()
+            Picker("Workout type", selection: $draft.workoutFilter) {
+                Text("Any workout").tag("")
+                ForEach(types, id: \.self) { Text($0).tag($0) }
+            }
+            .accessibilityIdentifier("goal.workoutType")
+        }
+    }
+
     private func parentCategory(_ parent: GoalParentChoice) -> UUID? {
         switch parent {
         case .none: nil
@@ -287,7 +331,9 @@ struct GoalDraft {
     var status: GoalStatus = .active
     var parent: GoalParentChoice
     var categoryID: UUID?
-    var healthMetric: HealthMetric?
+    /// `HealthMetric` or `WorkoutSource` raw value.
+    var healthSource: String?
+    var workoutFilter = ""
     var graceText = ""
 
     var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -313,7 +359,8 @@ struct GoalDraft {
         dueDate = goal.dueDate ?? dueDate
         status = goal.status
         categoryID = goal.category?.id
-        healthMetric = goal.healthMetric
+        healthSource = goal.healthMetricRaw
+        workoutFilter = goal.workoutFilter
         graceText = goal.milestoneGrace > 0 ? Self.text(goal.milestoneGrace) : ""
         if let milestone = goal.parentMilestone {
             parent = .milestone(milestone.id)
@@ -321,6 +368,19 @@ struct GoalDraft {
             parent = .goal(parentGoal.id)
         } else {
             parent = .none
+        }
+    }
+
+    /// Keeps a Health source only where it fits the measurement.
+    static func source(_ raw: String?, for measurement: GoalMeasurement) -> String? {
+        guard let raw else { return nil }
+        let workout = WorkoutSource(rawValue: raw)
+        switch measurement {
+        case .targetValue: return HealthMetric(rawValue: raw) != nil ? raw : nil
+        case .numeric: return raw
+        case .frequency: return workout == .workoutCount ? raw : nil
+        case .duration: return workout == .workoutMinutes ? raw : nil
+        default: return nil
         }
     }
 
@@ -346,7 +406,8 @@ struct GoalDraft {
     func apply(to goal: Goal, goals: [Goal], milestones: [Milestone], categories: [TaskCategory] = []) {
         goal.category = categoryID.flatMap { id in categories.first { $0.id == id } }
         let valued = measurement == .targetValue || measurement == .numeric
-        goal.healthMetric = valued ? healthMetric : nil
+        goal.healthMetricRaw = Self.source(healthSource, for: measurement)
+        goal.workoutFilter = goal.workoutSource == nil ? "" : workoutFilter
         goal.milestoneGrace = valued ? max(Self.number(graceText) ?? 0, 0) : 0
         goal.title = trimmedTitle
         goal.notes = notes

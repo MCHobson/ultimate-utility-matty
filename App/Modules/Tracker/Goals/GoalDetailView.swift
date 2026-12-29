@@ -79,7 +79,7 @@ struct GoalDetailView: View {
                     .foregroundStyle(.secondary)
             }
             Text(([goal.horizon.title, goal.measurement.title, goal.category?.name]
-                  + [goal.healthMetric.map { "from Health: \($0.title)" }]).compactMap { $0 }.joined(separator: " · "))
+                  + [goal.healthSourceTitle]).compactMap { $0 }.joined(separator: " · "))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             GoalProgressSummary(goal: goal, progress: progress, pace: pace)

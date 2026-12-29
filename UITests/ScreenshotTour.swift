@@ -35,6 +35,10 @@ final class ScreenshotTour: XCTestCase {
                     app.buttons["health.weight"].tap()
                     XCTAssertTrue(app.navigationBars["Weight"].waitForExistence(timeout: 5))
                     capture(app, "healthweight-\(appearance)")
+                    app.navigationBars["Weight"].buttons["Done"].tap()
+                    app.buttons["health.workouts"].tap()
+                    XCTAssertTrue(app.navigationBars["Workouts"].waitForExistence(timeout: 5))
+                    capture(app, "workouts-\(appearance)")
                 }
                 if screen == "habits" {
                     captureHabitScreens(app, appearance: appearance)
