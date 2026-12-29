@@ -318,6 +318,7 @@ private struct HealthLogRows: View {
                 Text(GoalSummaryText.formatted(sample.value, unit: unit.isEmpty ? metric.unit : unit))
                     .monospacedDigit()
             }
+            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("goal.healthValue")
         }
     }

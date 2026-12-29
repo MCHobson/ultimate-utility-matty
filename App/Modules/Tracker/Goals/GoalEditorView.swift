@@ -110,8 +110,16 @@ struct GoalEditorView: View {
                         .onChange(of: draft.healthMetric) { _, metric in
                             if let metric, draft.unit.isEmpty { draft.unit = metric.unit == "%" ? "%" : metric.unit }
                         }
-                        NumberField("Milestone grace (\(draft.unit.isEmpty ? "units" : draft.unit))", text: $draft.graceText)
-                            .accessibilityIdentifier("goal.grace")
+                        LabeledContent("Milestone grace") {
+                            HStack(spacing: 4) {
+                                NumberField("0", text: $draft.graceText)
+                                    .multilineTextAlignment(.trailing)
+                                    .accessibilityIdentifier("goal.grace")
+                                if !draft.unit.isEmpty {
+                                    Text(draft.unit).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
                     } header: {
                         Text("Data and milestones")
                     } footer: {
