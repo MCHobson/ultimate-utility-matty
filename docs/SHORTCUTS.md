@@ -30,7 +30,8 @@ One shortcut can send every metric. For each metric:
 
 Repeat steps 1–4 for each metric in the same shortcut. Utility also accepts
 "value - date" (or "value : date") pairs, one per line or all run together on one line
-("15000 - Dec 24, 2026 at 12:11 AM 3200 - Dec 25, 2026 at 12:07 AM …"). If the numbers of values and dates differ, the
+("15000 - Dec 24, 2026 at 12:11 AM 3200 - Dec 25, 2026 at 12:07 AM …"). A name
+before each pair ("Steps - 15000 : 2026-12-24") is skipped. If the numbers of values and dates differ, the
 action stops with a message instead of guessing.
 
 **When to run it:** iOS doesn't let Shortcuts read Health while the phone is

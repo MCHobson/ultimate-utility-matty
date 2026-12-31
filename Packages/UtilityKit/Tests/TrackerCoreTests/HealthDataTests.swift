@@ -115,4 +115,16 @@ import Testing
         #expect(points[1].date == eastern.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 7, minute: 41, second: 7)))
         #expect(HealthSeries.byDay(points, metric: .steps, calendar: eastern).count == 3)
     }
+
+    /// A name before each pair is skipped (made-up values).
+    @Test func labelsBeforePairs() throws {
+        let zone = TimeZone(identifier: "America/New_York")!
+        let text = "Steps - 12000 : Sun, 20 Dec 2026 00:11:00 -0500 Steps - 4100 : Mon, 21 Dec 2026 07:41:07 -0500 Steps - 9876 : Tue, 22 Dec 2026 00:04:21 -0500"
+        #expect(try HealthDataParser.parse(text, timeZone: zone).map(\.value) == [12000, 4100, 9876])
+        let lines = "Active Energy: 520 - 12/20/26\nActive Energy: 430 - 12/21/26"
+        #expect(try HealthDataParser.parse(lines, timeZone: zone).map(\.value) == [520, 430])
+        // Formats without names are unchanged.
+        let plain = "12000 - Dec 20, 2026 at 12:10 AM 4100 - Dec 21, 2026 at 12:05 AM"
+        #expect(try HealthDataParser.parse(plain, timeZone: zone).map(\.value) == [12000, 4100])
+    }
 }

@@ -125,7 +125,7 @@ public enum HealthDataParser {
             .replacingOccurrences(of: "\u{202F}", with: " ")
             .replacingOccurrences(of: "\u{00A0}", with: " ")
             .components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .map { withoutLabels($0).trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
         guard !lines.isEmpty else { throw HealthDataError.empty }
 
@@ -200,6 +200,15 @@ public enum HealthDataParser {
             points.append(point)
         }
         return points
+    }
+
+    /// Drops a name before each pair: "Steps - 15871 : Thu, 24 Dec…" →
+    /// "15871 : Thu, 24 Dec…". Only letters followed by " - " or ": " and then
+    /// a "<number> <separator> " count as a name.
+    static func withoutLabels(_ text: String) -> String {
+        text.replacingOccurrences(
+            of: #"(?:^|(?<=\s))[A-Za-z][A-Za-z ]*? ?[-:] (?=-?[\d,]*\.?\d+(?: ?[A-Za-z%]+)? ?[-:|=;] )"#,
+            with: "", options: .regularExpression)
     }
 
     /// "8000, 12/21/26" or "12/21/26: 8000" or tab-separated.
