@@ -75,4 +75,15 @@ import Testing
         #expect(points[2].date == calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 7, minute: 41)))
         #expect(HealthSeries.byDay(points, metric: .steps, calendar: calendar).count == 4)
     }
+
+    /// The same with short dates and no times (made-up values).
+    @Test func pairsOnOneLineShortDates() throws {
+        let zone = TimeZone(identifier: "America/New_York")!
+        let text = "12000 - 12/20/26 4100 - 12/21/26 9876 - 12/22/26 10250 - 12/23/26"
+        let points = try HealthDataParser.parse(text, timeZone: zone)
+        #expect(points.map(\.value) == [12000, 4100, 9876, 10250])
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        #expect(points[3].date == calendar.date(from: DateComponents(year: 2026, month: 12, day: 23)))
+    }
 }
