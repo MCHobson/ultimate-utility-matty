@@ -95,6 +95,11 @@ import Testing
             let points = try HealthDataParser.parse(text, timeZone: zone)
             #expect(points.map(\.value) == [12000, 4100, 9876], "separator \(separator)")
         }
+        let iso = try HealthDataParser.parse("12000 : 2026-12-20 4100 : 2026-12-21 9876 - 2026-12-22", timeZone: zone)
+        #expect(iso.map(\.value) == [12000, 4100, 9876])
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        #expect(iso[1].date == calendar.date(from: DateComponents(year: 2026, month: 12, day: 21)))
         let lines = try HealthDataParser.parse("12000 : 12/20/26\n4100 : 12/21/26", timeZone: zone)
         #expect(lines.map(\.value) == [12000, 4100])
     }
