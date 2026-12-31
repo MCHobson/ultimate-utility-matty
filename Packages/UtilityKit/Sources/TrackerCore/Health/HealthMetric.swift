@@ -184,10 +184,11 @@ public enum HealthDataParser {
 
     /// "8000, 12/21/26" or "12/21/26: 8000" or tab-separated.
     /// "15871 - Dec 24, 2026 at 12:11 AM 3283 - Dec 25, 2026 at 12:07 AM …":
-    /// several "value - date" pairs Shortcuts joined with spaces. Splits
-    /// before each "<number> - " and reads every piece as a pair.
+    /// several "value - date" pairs Shortcuts joined with spaces (or " : ",
+    /// " | ", " = ", "; "). Splits before each "<number> - " and reads every
+    /// piece as a pair.
     static func pairsOnOneLine(_ text: String, timeZone: TimeZone) -> [HealthPoint]? {
-        let marked = text.replacingOccurrences(of: #"\s+(?=-?[\d,]*\.?\d+(?: ?[A-Za-z%]+)? - )"#, with: "\n",
+        let marked = text.replacingOccurrences(of: #"\s+(?=-?[\d,]*\.?\d+(?: ?[A-Za-z%]+)? ?[-:|=;] )"#, with: "\n",
                                                options: .regularExpression)
         let pieces = marked.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         guard pieces.count > 1 else { return nil }
@@ -200,7 +201,7 @@ public enum HealthDataParser {
     }
 
     static func pair(_ text: String, timeZone: TimeZone) -> HealthPoint? {
-        for separator in ["\t", " - ", ": ", ";", ","] {
+        for separator in ["\t", " - ", " : ", ": ", " | ", " = ", ";", ","] {
             let parts = text.components(separatedBy: separator).map { $0.trimmingCharacters(in: .whitespaces) }
             guard parts.count >= 2 else { continue }
             // Try every split point (dates can contain commas themselves).

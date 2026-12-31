@@ -29,7 +29,7 @@ One shortcut can send every metric. For each metric:
 4. **Save Health Data** (search "Utility"): Metric **Steps**, Data: the Text.
 
 Repeat steps 1–4 for each metric in the same shortcut. Utility also accepts
-"value - date" pairs, one per line or all run together on one line
+"value - date" (or "value : date") pairs, one per line or all run together on one line
 ("15000 - Dec 24, 2026 at 12:11 AM 3200 - Dec 25, 2026 at 12:07 AM …"). If the numbers of values and dates differ, the
 action stops with a message instead of guessing.
 

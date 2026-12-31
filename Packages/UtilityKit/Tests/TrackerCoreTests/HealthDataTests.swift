@@ -86,4 +86,16 @@ import Testing
         calendar.timeZone = zone
         #expect(points[3].date == calendar.date(from: DateComponents(year: 2026, month: 12, day: 23)))
     }
+
+    /// Other separators between value and date (made-up values).
+    @Test func pairsWithOtherSeparators() throws {
+        let zone = TimeZone(identifier: "America/New_York")!
+        for separator in [":", "|", "="] {
+            let text = "12000 \(separator) 12/20/26 4100 \(separator) 12/21/26 9876 \(separator) Dec 22, 2026 at 7:41 AM"
+            let points = try HealthDataParser.parse(text, timeZone: zone)
+            #expect(points.map(\.value) == [12000, 4100, 9876], "separator \(separator)")
+        }
+        let lines = try HealthDataParser.parse("12000 : 12/20/26\n4100 : 12/21/26", timeZone: zone)
+        #expect(lines.map(\.value) == [12000, 4100])
+    }
 }
