@@ -100,6 +100,12 @@ public enum HealthDataError: Error, Equatable, Sendable {
     case empty
     case countMismatch(values: Int, dates: Int)
     case unreadable(String)
+    /// A name in the data that isn't a metric the app knows.
+    case unknownName(String)
+    /// "Several (by name)" was chosen but the data names no metric.
+    case noNames
+    /// The data is named for another metric than the one chosen.
+    case otherMetric(named: String, chosen: String)
 
     public var message: String {
         switch self {
@@ -109,6 +115,12 @@ public enum HealthDataError: Error, Equatable, Sendable {
             "Got \(values) value\(values == 1 ? "" : "s") but \(dates) date\(dates == 1 ? "" : "s"). Send the values and their dates from the same Health samples."
         case .unreadable(let line):
             "Couldn't read “\(line)” as a number or a date."
+        case .unknownName(let name):
+            "“\(name)” isn't a metric Utility knows. Use one of: \(HealthMetric.allCases.map(\.title).joined(separator: ", "))."
+        case .noNames:
+            "No metric names found. For Several (by name), put the metric's name before each value, e.g. “Steps - 8000 : 2026-12-24”."
+        case .otherMetric(let named, let chosen):
+            "This data is named “\(named)” but the action is set to \(chosen). Pick \(named) as the metric, or choose Several (by name)."
         }
     }
 }
@@ -207,8 +219,7 @@ public enum HealthDataParser {
     /// a "<number> <separator> " count as a name.
     static func withoutLabels(_ text: String) -> String {
         text.replacingOccurrences(
-            of: #"(?:^|(?<=\s))[A-Za-z][A-Za-z ]*? ?[-:] (?=-?[\d,]*\.?\d+(?: ?[A-Za-z%]+)? ?[-:|=;] )"#,
-            with: "", options: .regularExpression)
+            of: HealthNames.pattern, with: "", options: .regularExpression)
     }
 
     /// "8000, 12/21/26" or "12/21/26: 8000" or tab-separated.
@@ -249,5 +260,73 @@ public enum HealthSeries {
             days[day] = candidate
         }
         return days.values.sorted { $0.day < $1.day }
+    }
+}
+
+/// Metric names in the data: "Steps - 15871 : 2026-12-24 Weight - 205.4 : …".
+public enum HealthNames {
+    /// A name (letters, spaces, %; not starting with AM/PM) followed by " - "
+    /// or ": ", then a "<number>[ unit] <separator> ".
+    static let pattern = #"(?:^|(?<=\s))(?![AaPp][Mm]\b)([A-Za-z][A-Za-z %]*?) ?[-:] (?=-?[\d,]*\.?\d+(?: ?[A-Za-z%]+)? ?[-:|=;] )"#
+
+    /// The metric a name stands for: the app's titles and Apple Health's names.
+    public static func metric(_ name: String) -> HealthMetric? {
+        let key = name.lowercased().filter { $0.isLetter || $0.isNumber }
+        for metric in HealthMetric.allCases {
+            let own = [metric.rawValue, metric.title].map { $0.lowercased().filter { $0.isLetter || $0.isNumber } }
+            if own.contains(key) { return metric }
+        }
+        let aliases: [String: HealthMetric] = [
+            "bodymass": .weight, "bodyweight": .weight,
+            "bodyfatpercentage": .bodyFat, "bodyfatpercent": .bodyFat, "fatpercentage": .bodyFat,
+            "stepcount": .steps, "step": .steps,
+            "activeenergyburned": .activeEnergy, "activecalories": .activeEnergy, "movecalories": .activeEnergy,
+            "restingenergyburned": .restingEnergy, "basalenergy": .restingEnergy, "basalenergyburned": .restingEnergy,
+            "restingcalories": .restingEnergy,
+            "dietaryenergyconsumed": .dietaryEnergy, "energyconsumed": .dietaryEnergy, "caloriesconsumed": .dietaryEnergy,
+            "dietarycalories": .dietaryEnergy, "calories": .dietaryEnergy,
+            "dietaryprotein": .protein,
+            "carbs": .carbs, "dietarycarbohydrates": .carbs, "carbohydrate": .carbs,
+            "fat": .fat, "dietaryfat": .fat, "dietaryfattotal": .fat, "fattotal": .fat,
+            "bloodoxygensaturation": .bloodOxygen, "oxygensaturation": .bloodOxygen, "spo2": .bloodOxygen,
+            "bloodoxygenlevel": .bloodOxygen,
+        ]
+        return aliases[key]
+    }
+
+    /// The names in the text, in order.
+    public static func names(in text: String) -> [String] {
+        matches(in: cleaned(text)).map(\.name)
+    }
+
+    /// Reads data for several metrics, each value named. Values without a
+    /// name before them belong to the name before.
+    public static func parse(_ text: String, timeZone: TimeZone = .current) throws -> [(HealthMetric, [HealthPoint])] {
+        let text = cleaned(text)
+        let found = matches(in: text)
+        guard !found.isEmpty else { throw HealthDataError.noNames }
+        let leading = String(text[..<found[0].range.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+        if !leading.isEmpty { throw HealthDataError.unreadable(leading) }
+        var order: [HealthMetric] = []
+        var segments: [HealthMetric: String] = [:]
+        for (index, match) in found.enumerated() {
+            guard let metric = metric(match.name) else { throw HealthDataError.unknownName(match.name) }
+            let end = index + 1 < found.count ? found[index + 1].range.lowerBound : text.endIndex
+            if segments[metric] == nil { order.append(metric) }
+            segments[metric, default: ""] += "\n" + text[match.range.upperBound..<end]
+        }
+        return try order.map { ($0, try HealthDataParser.parse(segments[$0] ?? "", timeZone: timeZone)) }
+    }
+
+    private static func cleaned(_ text: String) -> String {
+        text.replacingOccurrences(of: "\u{202F}", with: " ").replacingOccurrences(of: "\u{00A0}", with: " ")
+    }
+
+    private static func matches(in text: String) -> [(name: String, range: Range<String.Index>)] {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.anchorsMatchLines]) else { return [] }
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
+            guard let range = Range(match.range, in: text), let nameRange = Range(match.range(at: 1), in: text) else { return nil }
+            return (text[nameRange].trimmingCharacters(in: .whitespaces), range)
+        }
     }
 }

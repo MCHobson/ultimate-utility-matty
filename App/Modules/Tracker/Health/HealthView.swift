@@ -97,6 +97,20 @@ enum HealthSelfTest {
             guard values == [1000, 2000, 3501], result.updated == 2, result.added == 0 else {
                 return "Health check failed: \(values), \(result.added) added, \(result.updated) updated"
             }
+            // Several metrics in one text, each named, joined on one line.
+            let iso = DateFormatter()
+            iso.locale = Locale(identifier: "en_US_POSIX")
+            iso.dateFormat = "yyyy-MM-dd"
+            let isoDays = (0..<2).map { iso.string(from: calendar.date(byAdding: .day, value: $0 - 1, to: today)!) }
+            let named = "Dietary Energy - 2100 kcal : \(isoDays[0]) Carbohydrates - 180 g : \(isoDays[0]) "
+                + "Dietary Energy - 1950 kcal : \(isoDays[1]) Carbohydrates - 165.5 g : \(isoDays[1])"
+            var namedDays: [HealthMetric: Int] = [:]
+            for (namedMetric, points) in try HealthNames.parse(named) {
+                namedDays[namedMetric] = try HealthStore.save(points, metric: namedMetric, in: context).days
+            }
+            guard namedDays == [.dietaryEnergy: 2, .carbs: 2] else {
+                return "Health check failed: named data \(namedDays)"
+            }
             if let problem = try workouts(in: context, calendar: calendar, today: today) {
                 return "Health check failed: \(problem)"
             }

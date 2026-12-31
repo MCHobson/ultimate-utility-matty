@@ -34,6 +34,17 @@ Repeat steps 1–4 for each metric in the same shortcut. Utility also accepts
 before each pair ("Steps - 15000 : 2026-12-24") is skipped. If the numbers of values and dates differ, the
 action stops with a message instead of guessing.
 
+**All metrics in one action:** choose Metric **Several (by name)** and put each
+metric's name before its values, e.g. a Text with
+`Steps - <Value> : <Start Date>` for steps, `Weight - <Value> : <Start Date>`
+for weight, and so on. Utility saves each value to the metric it names.
+Names it knows: Weight, Body Fat Percentage, Steps, Active Energy, Resting
+Energy, Dietary Energy, Protein, Carbohydrates, Total Fat, Blood Oxygen (and
+Apple Health's longer names, e.g. "Active Energy Burned"). Values can carry
+units ("205.4 lb", "97 %"); body fat and blood oxygen sent as 0.182 / 0.97 are
+read as percentages. With a single metric chosen, a name for a different
+metric stops the action instead of saving to the wrong place.
+
 **When to run it:** iOS doesn't let Shortcuts read Health while the phone is
 locked, so a night-time automation fails. Use **Automation → App → Utility →
 Is Opened → Run Immediately**: each time you open Utility, the data is fresh.

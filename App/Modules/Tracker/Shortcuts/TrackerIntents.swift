@@ -115,11 +115,12 @@ struct LogGoalValueIntent: AppIntent {
 
 /// The Health metrics, as Shortcuts shows them.
 enum HealthMetricChoice: String, AppEnum {
-    case workouts, weight, bodyFat, steps, activeEnergy, restingEnergy, dietaryEnergy, protein, carbs, fat, bloodOxygen
+    case named, workouts, weight, bodyFat, steps, activeEnergy, restingEnergy, dietaryEnergy, protein, carbs, fat, bloodOxygen
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "Health metric" }
     static var caseDisplayRepresentations: [HealthMetricChoice: DisplayRepresentation] {
         [
+            .named: "Several (by name)",
             .workouts: "Workouts",
             .weight: "Weight",
             .bodyFat: "Body fat",
@@ -140,11 +141,11 @@ enum HealthMetricChoice: String, AppEnum {
 struct SaveHealthDataIntent: AppIntent {
     static var title: LocalizedStringResource { "Save Health Data" }
     static var description: IntentDescription {
-        IntentDescription("Saves Apple Health samples to Utility's Health page: all the values, then all their dates (one per line), as Find Health Samples gives them. One value is kept per day, so sending the same days again updates them. For Workouts, send a table (Activity | Start Time | Duration | Distance | Calories) or a list of types and start times.")
+        IntentDescription("Saves Apple Health samples to Utility's Health page: all the values, then all their dates (one per line), as Find Health Samples gives them. One value is kept per day, so sending the same days again updates them. Choose Several (by name) to send many metrics at once, each value named (“Steps - 8000 : 2026-12-24”). For Workouts, send a table (Activity | Start Time | Duration | Distance | Calories) or a list of types and start times.")
     }
 
     @Parameter(title: "Metric") var metric: HealthMetricChoice
-    @Parameter(title: "Data", description: "The values, then their dates, one per line.",
+    @Parameter(title: "Data", description: "The values and their dates. With Several (by name), put the metric's name before each value: “Steps - 8000 : 2026-12-24 Weight - 205.4 : 2026-12-24”.",
                inputOptions: String.IntentInputOptions(multiline: true))
     var data: String
 
@@ -165,10 +166,24 @@ struct SaveHealthDataIntent: AppIntent {
             }
         }
         do {
+            if metric == .named {
+                var lines: [String] = []
+                for (named, points) in try HealthNames.parse(data) {
+                    let result = try HealthStore.save(points, metric: named, in: context)
+                    lines.append(HealthStore.summary(result, metric: named))
+                }
+                NotificationService.shared.refresh()
+                return .result(dialog: "\(lines.joined(separator: "\n"))")
+            }
+            // Names in the data must match the chosen metric.
+            let chosen = metric.metric
+            if let other = HealthNames.names(in: data).first(where: { HealthNames.metric($0).map { $0 != chosen } ?? false }) {
+                throw HealthDataError.otherMetric(named: other, chosen: chosen.title)
+            }
             let points = try HealthDataParser.parse(data)
-            let result = try HealthStore.save(points, metric: metric.metric, in: context)
+            let result = try HealthStore.save(points, metric: chosen, in: context)
             NotificationService.shared.refresh()
-            return .result(dialog: "\(HealthStore.summary(result, metric: metric.metric))")
+            return .result(dialog: "\(HealthStore.summary(result, metric: chosen))")
         } catch let error as HealthDataError {
             throw HealthIntentError(message: error.message)
         }

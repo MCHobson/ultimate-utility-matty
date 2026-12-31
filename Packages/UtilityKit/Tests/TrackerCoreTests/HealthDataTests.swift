@@ -127,4 +127,63 @@ import Testing
         let plain = "12000 - Dec 20, 2026 at 12:10 AM 4100 - Dec 21, 2026 at 12:05 AM"
         #expect(try HealthDataParser.parse(plain, timeZone: zone).map(\.value) == [12000, 4100])
     }
+
+    /// Every metric, named the way Shortcuts names them, with units and the
+    /// date styles Shortcuts can produce (made-up values).
+    @Test func everyMetricNamed() throws {
+        let zone = TimeZone(identifier: "America/New_York")!
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let samples: [(String, String, HealthMetric, Double)] = [
+            ("Weight", "205.4 lb", .weight, 205.4),
+            ("Body Fat Percentage", "0.182", .bodyFat, 18.2),
+            ("Steps", "12,000", .steps, 12000),
+            ("Active Energy", "520 kcal", .activeEnergy, 520),
+            ("Resting Energy", "1,890.6", .restingEnergy, 1891),
+            ("Dietary Energy", "2100 kcal", .dietaryEnergy, 2100),
+            ("Protein", "95.5 g", .protein, 95.5),
+            ("Carbohydrates", "180 g", .carbs, 180),
+            ("Total Fat", "61.2", .fat, 61.2),
+            ("Blood Oxygen", "97 %", .bloodOxygen, 97),
+        ]
+        let dates = ["Sun, 20 Dec 2026 00:11:00 -0500", "Mon, 21 Dec 2026 07:41:07 -0500"]
+        let otherDates = ["2026-12-20", "Dec 21, 2026 at 7:41 AM"]
+        for (name, value, metric, expected) in samples {
+            #expect(HealthNames.metric(name) == metric, "name \(name)")
+            for (separator, pair) in [(":", dates), ("-", otherDates)] {
+                // One metric, named, all on one line — the shape Shortcuts gives.
+                let text = pair.map { "\(name) - \(value) \(separator) \($0)" }.joined(separator: " ")
+                let points = try HealthDataParser.parse(text, timeZone: zone)
+                let days = HealthSeries.byDay(points, metric: metric, calendar: calendar)
+                #expect(days.count == 2, "\(text)")
+                #expect(days.last?.value == expected, "\(text) → \(days.map(\.value))")
+                // Several metrics at once.
+                let named = try HealthNames.parse(text, timeZone: zone)
+                #expect(named.map(\.0) == [metric] && named.first?.1.count == 2, "\(text)")
+            }
+        }
+        // All ten in one text, mixed date styles, each value saved to its metric.
+        let all = samples.enumerated().map { index, sample in
+            "\(sample.0) - \(sample.1) : \(index.isMultiple(of: 2) ? dates[0] : otherDates[1])"
+        }.joined(separator: " ")
+        let parsed = try HealthNames.parse(all, timeZone: zone)
+        #expect(parsed.map(\.0) == samples.map(\.2))
+        for ((metric, points), sample) in zip(parsed, samples) {
+            #expect(HealthSeries.byDay(points, metric: metric, calendar: calendar).first?.value == sample.3, "\(metric)")
+        }
+        // Lines work too, and a time with AM/PM before a name isn't taken as part of it.
+        let lines = "Steps - 8000 - Dec 20, 2026 at 12:11 AM Weight - 205.4 - Dec 20, 2026 at 7:30 AM\nProtein: 95 : 12/21/26"
+        #expect(try HealthNames.parse(lines, timeZone: zone).map(\.0) == [.steps, .weight, .protein])
+        #expect(HealthNames.names(in: lines) == ["Steps", "Weight", "Protein"])
+    }
+
+    @Test func nameErrors() {
+        #expect(throws: HealthDataError.unknownName("Heart Rate")) {
+            try HealthNames.parse("Heart Rate - 60 : 2026-12-20", timeZone: .current)
+        }
+        #expect(throws: HealthDataError.noNames) { try HealthNames.parse("8000 : 2026-12-20", timeZone: .current) }
+        #expect(HealthNames.metric("Blood Oxygen Saturation") == .bloodOxygen)
+        #expect(HealthNames.metric("Active Energy Burned") == .activeEnergy)
+        #expect(HealthNames.metric("carbs") == .carbs)
+    }
 }
