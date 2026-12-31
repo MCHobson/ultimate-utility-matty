@@ -173,7 +173,10 @@ public enum HealthDataParser {
         for format in ["M/d/yy", "M/d/yyyy", "M/d/yy, h:mm a", "M/d/yyyy, h:mm a", "M/d/yy h:mm a", "M/d/yyyy h:mm a",
                        "yyyy-MM-dd h:mm a", "yyyy-MM-dd", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm",
                        "MMM d, yyyy", "MMM d, yyyy h:mm a", "MMMM d, yyyy", "MMMM d, yyyy h:mm a",
-                       "MMM d, yyyy, h:mm a", "MMMM d, yyyy, h:mm a"] {
+                       "MMM d, yyyy, h:mm a", "MMMM d, yyyy, h:mm a",
+                       // "Thu, 24 Dec 2026 00:11:00 -0500" (email style, with its own offset).
+                       "EEE, d MMM yyyy HH:mm:ss Z", "EEE, d MMM yyyy HH:mm Z", "d MMM yyyy HH:mm:ss Z",
+                       "EEE, d MMM yyyy", "d MMM yyyy"] {
             formatter.dateFormat = format
             if let date = formatter.date(from: cleaned), formatter.string(from: date).count <= cleaned.count + 1 {
                 return date
@@ -182,7 +185,6 @@ public enum HealthDataParser {
         return nil
     }
 
-    /// "8000, 12/21/26" or "12/21/26: 8000" or tab-separated.
     /// "15871 - Dec 24, 2026 at 12:11 AM 3283 - Dec 25, 2026 at 12:07 AM …":
     /// several "value - date" pairs Shortcuts joined with spaces (or " : ",
     /// " | ", " = ", "; "). Splits before each "<number> - " and reads every
@@ -200,6 +202,7 @@ public enum HealthDataParser {
         return points
     }
 
+    /// "8000, 12/21/26" or "12/21/26: 8000" or tab-separated.
     static func pair(_ text: String, timeZone: TimeZone) -> HealthPoint? {
         for separator in ["\t", " - ", " : ", ": ", " | ", " = ", ";", ","] {
             let parts = text.components(separatedBy: separator).map { $0.trimmingCharacters(in: .whitespaces) }

@@ -103,4 +103,16 @@ import Testing
         let lines = try HealthDataParser.parse("12000 : 12/20/26\n4100 : 12/21/26", timeZone: zone)
         #expect(lines.map(\.value) == [12000, 4100])
     }
+
+    /// Email-style dates with weekday, seconds and offset (made-up values).
+    @Test func pairsWithEmailStyleDates() throws {
+        let zone = TimeZone(identifier: "America/Los_Angeles")!  // the text's own offset wins
+        let text = "12000 : Sun, 20 Dec 2026 00:11:00 -0500 4100 : Mon, 21 Dec 2026 07:41:07 -0500 9876 : Tue, 22 Dec 2026 23:04:21 -0500"
+        let points = try HealthDataParser.parse(text, timeZone: zone)
+        #expect(points.map(\.value) == [12000, 4100, 9876])
+        var eastern = Calendar(identifier: .gregorian)
+        eastern.timeZone = TimeZone(identifier: "America/New_York")!
+        #expect(points[1].date == eastern.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 7, minute: 41, second: 7)))
+        #expect(HealthSeries.byDay(points, metric: .steps, calendar: eastern).count == 3)
+    }
 }
