@@ -63,4 +63,16 @@ import Testing
                                         HealthPoint(date: day(2026, 12, 27), value: 8000)], metric: .steps, calendar: calendar)
         #expect(steps.map(\.value) == [8000])
     }
+
+    /// "value - date" pairs that Shortcuts joined onto one line (made-up values).
+    @Test func pairsOnOneLine() throws {
+        let zone = TimeZone(identifier: "America/New_York")!
+        let text = "12000 - Dec 20, 2026 at 12:10 AM 4100 - Dec 21, 2026 at 12:05 AM 9876 - Dec 22, 2026 at 7:41 AM 1,250 - Dec 23, 2026 at 1:09 AM"
+        let points = try HealthDataParser.parse(text, timeZone: zone)
+        #expect(points.map(\.value) == [12000, 4100, 9876, 1250])
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        #expect(points[2].date == calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 7, minute: 41)))
+        #expect(HealthSeries.byDay(points, metric: .steps, calendar: calendar).count == 4)
+    }
 }
