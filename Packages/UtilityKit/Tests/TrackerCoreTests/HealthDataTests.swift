@@ -210,4 +210,17 @@ import Testing
             #expect(days.map(\.value) == [209.1, 202.0, 206.4])
         }
     }
+
+    /// "Cal|" with no space before the bar; Apple's "Active Calories" name (made-up values).
+    @Test func activeCaloriesRows() throws {
+        let zone = TimeZone(identifier: "America/New_York")!
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let text = "Active Calories | 1234.567 Cal| 2026-12-20  Active Calories | 480.0380000000001 Cal| 2026-12-21  Active Calories | 1601.493999999999 Cal| 2027-01-01"
+        let named = try HealthNames.parse(text, timeZone: zone)
+        #expect(named.map(\.0) == [.activeEnergy])
+        #expect(HealthSeries.byDay(named[0].1, metric: .activeEnergy, calendar: calendar).map(\.value) == [1235, 480, 1601])
+        #expect(try HealthDataParser.parse(text, timeZone: zone).count == 3)
+        #expect(try HealthDataParser.parse("8000 |2026-12-20\n9000|2026-12-21", timeZone: zone).map(\.value) == [8000, 9000])
+    }
 }

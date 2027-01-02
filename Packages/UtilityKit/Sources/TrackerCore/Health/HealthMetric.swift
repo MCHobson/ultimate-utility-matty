@@ -224,7 +224,7 @@ public enum HealthDataParser {
 
     /// "8000, 12/21/26" or "12/21/26: 8000" or tab-separated.
     static func pair(_ text: String, timeZone: TimeZone) -> HealthPoint? {
-        for separator in ["\t", " - ", " : ", ": ", " | ", " = ", ";", ","] {
+        for separator in ["\t", " - ", " : ", ": ", "|", "=", ";", ","] {
             let parts = text.components(separatedBy: separator).map { $0.trimmingCharacters(in: .whitespaces) }
             guard parts.count >= 2 else { continue }
             // Try every split point (dates can contain commas themselves).
