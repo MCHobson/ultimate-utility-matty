@@ -198,4 +198,16 @@ import Testing
         let rows = try HealthNames.parse("Protein | 95.5 g | 12/20/26\nProtein | 80 g | 12/21/26", timeZone: zone)
         #expect(rows.first?.1.map(\.value) == [95.5, 80])
     }
+
+    /// Full-precision values Shortcuts gives for weight, rows starting with a space (made-up values).
+    @Test func longDecimalsOnIndentedRows() throws {
+        let zone = TimeZone(identifier: "America/New_York")!
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let text = "Weight | 209.1234567890123 lb | 2026-06-01\n Weight | 201.98765432109 lb | 2026-09-15\n Weight | 206.44999999 lb | 2027-01-01"
+        for points in [try HealthDataParser.parse(text, timeZone: zone), try HealthNames.parse(text, timeZone: zone).first?.1 ?? []] {
+            let days = HealthSeries.byDay(points, metric: .weight, calendar: calendar)
+            #expect(days.map(\.value) == [209.1, 202.0, 206.4])
+        }
+    }
 }
