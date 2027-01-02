@@ -223,4 +223,38 @@ import Testing
         #expect(try HealthDataParser.parse(text, timeZone: zone).count == 3)
         #expect(try HealthDataParser.parse("8000 |2026-12-20\n9000|2026-12-21", timeZone: zone).map(\.value) == [8000, 9000])
     }
+
+    /// Every metric as "Name | value unit| date" rows, with the names and
+    /// units Shortcuts uses and full-precision values (made-up values).
+    @Test func everyMetricAsBarRows() throws {
+        let zone = TimeZone(identifier: "America/New_York")!
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let rows: [(String, String, HealthMetric, Double)] = [
+            ("Weight", "205.4302433680707 lb", .weight, 205.4),
+            ("Body Fat Percentage", "0.1823 %", .bodyFat, 18.2),
+            ("Steps", "12000", .steps, 12000),
+            ("Active Calories", "1418.489 Cal", .activeEnergy, 1418),
+            ("Resting Calories", "2046.489000000001 Cal", .restingEnergy, 2046),
+            ("Dietary Calories", "2100.5 Cal", .dietaryEnergy, 2101),
+            ("Dietary Energy", "2100.5 kcal", .dietaryEnergy, 2101),
+            ("Protein", "95.53333333 g", .protein, 95.5),
+            ("Carbohydrates", "180.0000001 g", .carbs, 180),
+            ("Total Fat", "61.24999 g", .fat, 61.2),
+            ("Blood Oxygen", "0.97 %", .bloodOxygen, 97),
+            ("Blood Oxygen Saturation", "97 %", .bloodOxygen, 97),
+        ]
+        for (name, value, metric, expected) in rows {
+            let text = "\(name) | \(value)| 2026-12-20  \(name) | \(value)| 2026-12-21"
+            let named = try HealthNames.parse(text, timeZone: zone)
+            #expect(named.map(\.0) == [metric], "\(text)")
+            let days = HealthSeries.byDay(named.first?.1 ?? [], metric: metric, calendar: calendar)
+            #expect(days.map(\.value) == [expected, expected], "\(text) → \(days.map(\.value))")
+            #expect(try HealthDataParser.parse(text, timeZone: zone).count == 2, "\(text)")
+        }
+        // All of them in one text.
+        let all = rows.map { "\($0.0) | \($0.1)| 2027-01-01" }.joined(separator: "  ")
+        #expect(try HealthNames.parse(all, timeZone: zone).map(\.0)
+                == [.weight, .bodyFat, .steps, .activeEnergy, .restingEnergy, .dietaryEnergy, .protein, .carbs, .fat, .bloodOxygen])
+    }
 }
