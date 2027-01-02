@@ -186,4 +186,16 @@ import Testing
         #expect(HealthNames.metric("Active Energy Burned") == .activeEnergy)
         #expect(HealthNames.metric("carbs") == .carbs)
     }
+
+    /// "Name | value | date" rows run together (made-up values).
+    @Test func pipeSeparatedNamedRows() throws {
+        let zone = TimeZone(identifier: "America/New_York")!
+        let text = "Steps | 12000 | 2026-12-20  Steps | 4100 | 2026-12-21  Steps | 9876 | 2027-01-01"
+        #expect(try HealthDataParser.parse(text, timeZone: zone).map(\.value) == [12000, 4100, 9876])
+        let named = try HealthNames.parse(text + "  Weight | 205.4 lb | 2027-01-01  Blood Oxygen | 97 % | 2027-01-01", timeZone: zone)
+        #expect(named.map(\.0) == [.steps, .weight, .bloodOxygen])
+        #expect(named.map { $0.1.count } == [3, 1, 1])
+        let rows = try HealthNames.parse("Protein | 95.5 g | 12/20/26\nProtein | 80 g | 12/21/26", timeZone: zone)
+        #expect(rows.first?.1.map(\.value) == [95.5, 80])
+    }
 }

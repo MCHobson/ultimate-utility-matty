@@ -265,9 +265,9 @@ public enum HealthSeries {
 
 /// Metric names in the data: "Steps - 15871 : 2026-12-24 Weight - 205.4 : …".
 public enum HealthNames {
-    /// A name (letters, spaces, %; not starting with AM/PM) followed by " - "
-    /// or ": ", then a "<number>[ unit] <separator> ".
-    static let pattern = #"(?:^|(?<=\s))(?![AaPp][Mm]\b)([A-Za-z][A-Za-z %]*?) ?[-:] (?=-?[\d,]*\.?\d+(?: ?[A-Za-z%]+)? ?[-:|=;] )"#
+    /// A name (letters, spaces, %; not starting with AM/PM) followed by " - ",
+    /// ": ", " | " or " = ", then a "<number>[ unit] <separator> ".
+    static let pattern = #"(?:^|(?<=\s))(?![AaPp][Mm]\b)([A-Za-z][A-Za-z %]*?) ?[-:|=] (?=-?[\d,]*\.?\d+(?: ?[A-Za-z%]+)? ?[-:|=;] )"#
 
     /// The metric a name stands for: the app's titles and Apple Health's names.
     public static func metric(_ name: String) -> HealthMetric? {
